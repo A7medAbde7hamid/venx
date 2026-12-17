@@ -32,6 +32,16 @@ touches shuffle, repeat, queue reordering and the now-playing UI at once.
    experimental. If `setPlaylist` throws or the service is missing, fall back to
    the staged path for the rest of the session and tell the user once.
 
+## Status
+
+Native half is in place and compiles: `setPlaylist`, `skipToIndex`, an
+`itemChanged` event from `onMediaItemTransition`, plus JS wrappers in
+`js/native.js`. Nothing calls them yet, so playback is exactly as it was.
+Remaining work is the JS side: gate on a `gapless` setting (default off), route
+`setQueue`, `next` and `prev` through the native queue when it is on, sync
+`player.index` from `itemChanged`, rebuild the playlist when shuffle or repeat
+changes the order, and fall back to the staged path if `setPlaylist` fails.
+
 ## What must be verified on a device before it ships to him
 
 - A gap-free transition on two consecutive MP3s from his own library.

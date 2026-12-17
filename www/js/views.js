@@ -534,7 +534,7 @@ export async function renderSettings() {
       <div class="set-card">
         <button class="set-row" data-act="eq-sheet"><svg class="ico"><use href="#i-eq"/></svg>
           <span class="set-row-text"><b>Equaliser</b><span>Five bands, saved per device</span></span>
-          <span class="val">${player.__eqOn ? 'On' : 'Off'}</span></button>
+          <span class="val">${s.eq?.enabled ? 'On' : 'Off'}</span></button>
         <button class="set-row" data-act="speed-sheet"><svg class="ico"><use href="#i-speed"/></svg>
           <span class="set-row-text"><b>Playback speed</b><span>Applies to everything you play</span></span>
           <span class="val">${player.rate}×</span></button>

@@ -119,13 +119,6 @@ export const native = {
       return res?.path || null;
     } catch { return null; }
   },
-  async stageFile(uri) {
-    if (!this.available()) return null;
-    try {
-      const res = await plugin().stageFile({ uri });
-      return res?.path || null;
-    } catch { return null; }
-  },
   async crashLog() {
     if (!this.available()) return null;
     try {
@@ -136,6 +129,18 @@ export const native = {
   async clearCrashLog() {
     if (!this.available()) return;
     try { await plugin().clearCrashLog(); } catch {}
+  },
+  async setPlaylist(items, startIndex = 0, position = 0) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().setPlaylist({ items, startIndex, position }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+  async skipToIndex(index) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().skipToIndex({ index }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+  onItemChanged(cb) {
+    if (!this.available()) return;
+    plugin().addListener('itemChanged', (data) => cb(data));
   },
   onEnded(cb) {
     if (!this.available()) return;

@@ -410,6 +410,94 @@ public class VenxMediaPlugin extends Plugin {
         });
     }
 
+    // ---------------- queue playback (gapless) ----------------
+    // ExoPlayer only plays seamlessly when it owns the queue, so this hands it
+    // the whole list at once. The old one-file-at-a-time path stays in place as
+    // the fallback; nothing here runs unless the setting turns it on.
+    @PluginMethod
+    public void setPlaylist(PluginCall call) {
+        final JSArray items = call.getArray("items");
+        final int startIndex = call.getInt("startIndex", 0);
+        final double position = call.getDouble("position", 0d);
+        onMain(() -> {
+            JSObject ret = new JSObject();
+            try {
+                ExoPlayer p = player();
+                if (p == null) { ret.put("ok", false); ret.put("error", "service"); call.resolve(ret); return; }
+                if (items == null || items.length() == 0) { ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return; }
+                java.util.List<MediaItem> list = new java.util.ArrayList<>();
+                for (int i = 0; i < items.length(); i++) {
+                    org.json.JSONObject row = items.getJSONObject(i);
+                    String uri = row.optString("uri", null);
+                    if (uri == null || uri.isEmpty()) continue;
+                    MediaMetadata.Builder meta = new MediaMetadata.Builder()
+                            .setTitle(row.optString("title", ""))
+                            .setArtist(row.optString("artist", ""))
+                            .setAlbumTitle(row.optString("album", ""));
+                    list.add(new MediaItem.Builder().setUri(Uri.parse(uri)).setMediaMetadata(meta.build()).build());
+                }
+                if (list.isEmpty()) { ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return; }
+                endedSent = false;
+                attachErrorListener(p);
+                int index = Math.max(0, Math.min(startIndex, list.size() - 1));
+                p.setMediaItems(list, index, (long) (position * 1000));
+                p.prepare();
+                p.setPlayWhenReady(true);
+                startTicker();
+                ret.put("ok", true);
+                ret.put("count", list.size());
+            } catch (Throwable e) {
+                lastError = "setPlaylist: " + e;
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(e.getMessage()));
+            }
+            call.resolve(ret);
+        });
+    }
+
+    @PluginMethod
+    public void skipToIndex(PluginCall call) {
+        final int index = call.getInt("index", 0);
+        onMain(() -> {
+            JSObject ret = new JSObject();
+            try {
+                ExoPlayer p = player();
+                if (p == null) { ret.put("ok", false); call.resolve(ret); return; }
+                int count = p.getMediaItemCount();
+                if (index < 0 || index >= count) { ret.put("ok", false); ret.put("error", "range"); call.resolve(ret); return; }
+                p.seekTo(index, 0);
+                p.setPlayWhenReady(true);
+                ret.put("ok", true);
+            } catch (Throwable e) {
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(e.getMessage()));
+            }
+            call.resolve(ret);
+        });
+    }
+
+    private void attachErrorListener(ExoPlayer p) {
+        if (errorListenerAttached) return;
+        errorListenerAttached = true;
+        p.addListener(new Player.Listener() {
+            @Override
+            public void onPlayerError(androidx.media3.common.PlaybackException error) {
+                lastError = "playback: " + error.getErrorCodeName() + " " + error.getMessage();
+                JSObject ev = new JSObject();
+                ev.put("message", lastError);
+                notifyListeners("error", ev);
+            }
+
+            @Override
+            public void onMediaItemTransition(MediaItem item, int reason) {
+                JSObject ev = new JSObject();
+                ev.put("index", p.getCurrentMediaItemIndex());
+                ev.put("reason", reason);
+                notifyListeners("itemChanged", ev);
+            }
+        });
+    }
+
     @PluginMethod
     public void play(PluginCall call) {
         onMain(() -> {
