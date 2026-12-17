@@ -1,0 +1,129 @@
+/* ============================================================
+   Familiar player pass: Samsung Music structure and restraint.
+   Tabs across the top, a plain list with small square art, a
+   centred now-playing screen, one accent, no ornament. Every
+   feature is still here; the seek shapes and themes are options.
+   ============================================================ */
+
+:root{ --f-display: var(--f-ui); }
+.grain{ display: none; }
+
+/* ---------- header ---------- */
+.topbar{ align-items:center; padding-bottom:10px; }
+.eyebrow{ display:none; }
+.topbar-title{
+  font-family:var(--f-ui); font-size:22px; font-weight:600; letter-spacing:-.02em; margin-top:0;
+}
+.view > *{ animation-duration:.28s; }
+
+/* ---------- top tabs ---------- */
+.tabbar-top{
+  display:flex; align-items:stretch; gap:20px; overflow-x:auto; scrollbar-width:none;
+  margin:2px calc(var(--pad) * -1) 0; padding:0 var(--pad);
+  border-bottom:1px solid var(--line);
+}
+.tabbar-top::-webkit-scrollbar{ display:none; }
+.tabbar-top button{
+  position:relative; padding:12px 0 11px; font-size:14px; font-weight:500;
+  color:var(--muted); white-space:nowrap; transition:color .18s;
+}
+.tabbar-top button.is-on{ color:var(--text); font-weight:600; }
+.tabbar-top button.is-on::after{
+  content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px;
+  background:var(--accent); border-radius:2px;
+}
+.tabbar-top .tab-sort{
+  margin-left:auto; padding:0 0 0 8px; color:var(--muted); display:flex; align-items:center;
+}
+.tabbar-top .tab-sort .ico{ width:19px; height:19px; }
+
+.lib-stats{ font-size:12px; color:var(--muted); margin:12px 0 2px; }
+.lib-stats b{ color:var(--text-dim); font-weight:600; }
+
+/* ---------- list rows ---------- */
+.track{
+  grid-template-columns:52px 1fr auto; gap:14px; padding:7px 4px; border-radius:8px;
+}
+.track .idx, .track .eq{ display:none; }
+.track-art{ width:52px; height:52px; border-radius:6px; }
+.track-name{ font-size:14.5px; font-weight:450; letter-spacing:0; }
+.track-sub{ font-size:12px; margin-top:2px; }
+.track-dur{ font-size:12px; min-width:32px; }
+.track-more{ opacity:.55; }
+.track:hover .track-more{ opacity:1; }
+.track.is-playing .track-name{ color:var(--accent); font-weight:500; }
+
+/* ---------- now playing: centred and plain ---------- */
+.np-bg{ display:none; }
+.np-veil{ background:var(--bg); }
+.np-head{ padding-top:calc(var(--safe-t) + 6px); }
+.np-head-mid .eyebrow{ display:block; font-size:10.5px; letter-spacing:.1em; }
+.np-body{ align-items:center; text-align:center; padding-top:10px; }
+.np-art-wrap{ justify-content:center; padding:0; margin:8px 0 22px; }
+.np-art{
+  width:min(74vw,320px); border-radius:10px;
+  box-shadow:0 10px 30px -12px rgba(0,0,0,.55);
+}
+body[data-playing="true"] .np-art{ transform:none; box-shadow:0 12px 34px -12px rgba(0,0,0,.6); }
+body[data-playing="true"] .np-art img{ transform:none; }
+.np-titles{ width:100%; }
+.np-title-row{ justify-content:center; position:relative; }
+.np-titles-text{ flex:none; max-width:100%; }
+.np-title{
+  font-family:var(--f-ui); font-size:20px; font-weight:600; letter-spacing:-.01em; line-height:1.3;
+}
+.np-artist{ font-size:13.5px; color:var(--muted); margin-top:4px; font-weight:400; }
+.np-album{ display:none; }
+.np-like{ position:absolute; right:0; top:2px; }
+.np-timeline{ width:100%; margin-top:20px; }
+.np-controls{ justify-content:center; gap:26px; margin-top:14px; padding:0; }
+.np-controls .iconbtn{ color:var(--text-dim); }
+.np-controls .playbtn{ width:62px; height:62px; }
+.np-extras{ justify-content:center; gap:6px; margin-top:18px; }
+.chip-btn{ background:transparent; border-color:transparent; }
+.chip-btn:hover{ background:var(--hover); }
+.np-lyrics{ width:100%; margin-top:22px; border-top:1px solid var(--line); padding-top:16px; }
+.np[aria-hidden="false"] .np-art{ animation:none; }
+
+/* the mini bar keeps the same restraint */
+.playerbar{ border-radius:14px; }
+.pb-title{ font-size:13.5px; font-weight:500; }
+
+/* ---------- cards ---------- */
+.card-art{ border-radius:8px; }
+.card-title{ font-size:12.5px; font-weight:450; }
+.card-sub{ font-size:11.5px; }
+
+/* ---------- desktop: two columns, no editorial type ---------- */
+@media (min-width:920px){
+  .topbar-title{ font-size:26px; }
+  .np-title{ font-size:24px; }
+  .np-art{ width:100%; max-width:360px; }
+  .np-body{ text-align:start; align-items:stretch; }
+  .np-title-row{ justify-content:flex-start; }
+  .np-like{ position:static; }
+  .np-controls{ justify-content:flex-start; gap:18px; }
+  .np-extras{ justify-content:flex-start; }
+  .np-timeline{ width:auto; }
+  .np-head-mid{ text-align:left; }
+  .np-art-wrap{ margin:0; }
+}
+
+/* align the seek, transport and secondary rows to the artwork width */
+.np-timeline, .np-controls{
+  width:100%; max-width:min(74vw,320px); margin-left:auto; margin-right:auto;
+}
+.np-extras{ max-width:100%; }
+.np-title-row{ padding:0 34px; }
+@media (min-width:920px){
+  .np-timeline, .np-controls, .np-extras{ max-width:360px; margin-left:0; margin-right:0; }
+  .np-title-row{ padding:0; }
+}
+
+/* secondary actions: small, quiet, one row */
+.np-extras{ gap:2px; margin-top:16px; flex-wrap:nowrap; }
+.np-extras .chip-btn{
+  padding:0 10px; height:38px; font-size:12px; color:var(--muted); border-radius:10px;
+}
+.np-extras .chip-btn .ico{ width:18px; height:18px; }
+.np-extras .chip-btn.is-on{ color:var(--accent); }

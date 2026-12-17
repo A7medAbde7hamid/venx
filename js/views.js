@@ -113,7 +113,7 @@ export async function renderLibrary() {
 
   if (!lib.tracks.length) { view.innerHTML = onboarding(); return; }
 
-  const tabs = [['songs', 'Songs'], ['albums', 'Albums'], ['artists', 'Artists'], ['folders', 'Folders']];
+  const tabs = [['songs', 'Tracks'], ['albums', 'Albums'], ['artists', 'Artists'], ['genres', 'Genres'], ['folders', 'Folders']];
   const head = `
     ${recent.length ? `<section class="section" style="margin-top:14px">
       <div class="section-head"><h2 class="section-title">Recently played</h2>
@@ -124,11 +124,11 @@ export async function renderLibrary() {
         <span class="card-sub" dir="auto">${esc(t.artist)}</span>
       </button>`).join('')}</div>
     </section>` : ''}
-    <div class="segmented" role="tablist">
+    <div class="tabbar-top" role="tablist">
       ${tabs.map(([k, label]) => `<button role="tab" data-seg="${k}" class="${s.view === k ? 'is-on' : ''}">${label}</button>`).join('')}
+      <button class="tab-sort" data-act="sort-sheet" aria-label="Sort"><svg class="ico"><use href="#i-sort"/></svg></button>
     </div>
-    <div class="lib-stats"><b>${st.tracks.toLocaleString()}</b> tracks <span style="opacity:.4">·</span>
-      <b>${st.albums.toLocaleString()}</b> albums <span style="opacity:.4">·</span> ${fmtTime(st.seconds)} of music</div>
+    <div class="lib-stats">${st.tracks.toLocaleString()} tracks · ${st.albums.toLocaleString()} albums · ${fmtTime(st.seconds)}</div>
   `;
 
   if (s.view === 'albums') {
@@ -140,6 +140,25 @@ export async function renderLibrary() {
   if (s.view === 'artists') {
     const list = artists();
     view.innerHTML = `${head}<div class="grid-albums stagger">${list.map((a, i) => `<div style="--i:${Math.min(i, 10)}">${artistCard(a)}</div>`).join('')}</div>`;
+    hydrateArt(view);
+    return;
+  }
+  if (s.view === 'genres') {
+    const map = new Map();
+    for (const t of lib.tracks) {
+      const g = (t.genre || '').trim() || 'Unknown genre';
+      if (!map.has(g)) map.set(g, { key: g, genre: g, tracks: [], artId: t.artId });
+      const e = map.get(g);
+      e.tracks.push(t);
+      if (!e.artId && t.artId) e.artId = t.artId;
+    }
+    const list = Array.from(map.values()).sort((a, b) => a.genre.localeCompare(b.genre));
+    view.innerHTML = `${head}<div class="tracks stagger">${list.map((g, i) => `<div class="track" data-genre-key="${esc(g.key)}" role="button" tabindex="0" style="--i:${Math.min(i, 10)}">
+      ${artBox(g.artId, 'track-art')}
+      <span class="track-meta"><span class="track-name" dir="auto">${esc(g.genre)}</span>
+        <span class="track-sub">${fmtCount(g.tracks.length, 'track')}</span></span>
+      <span class="track-end"><svg class="ico" style="width:16px;height:16px;opacity:.5"><use href="#i-chevron-right"/></svg></span>
+    </div>`).join('')}</div>`;
     hydrateArt(view);
     return;
   }
@@ -168,6 +187,7 @@ export async function renderLibrary() {
 }
 
 function onboarding() {
+  if (native.available()) return nativeOnboarding();
   return `<div class="onboard">
     <div class="onboard-kicker">Venx</div>
     <h2>Bring your<br><em>whole</em> library.</h2>
@@ -182,6 +202,22 @@ function onboarding() {
       <div class="fact"><svg class="ico"><use href="#i-note"/></svg><div><b>No account, no ads</b><span>No sign in, no tracking, no recommendation feed.</span></div></div>
     </div>
     <div class="onboard-foot"><svg class="ico"><use href="#i-lock"/></svg><span>On desktop and Android Chrome you can point Venx at a folder once and it stays connected.</span></div>
+  </div>`;
+}
+
+function nativeOnboarding() {
+  return `<div class="onboard">
+    <div class="onboard-kicker">Venx</div>
+    <h2>Your music.<br><em>This phone.</em></h2>
+    <p class="lede">Venx reads the music already on this device. Nothing is uploaded, nothing is copied, and no account is needed.</p>
+    <div class="onboard-actions">
+      <button class="btn btn-primary" data-act="import-native"><svg class="ico"><use href="#i-phone"/></svg>Allow access and scan</button>
+    </div>
+    <div class="onboard-facts">
+      <div class="fact"><svg class="ico"><use href="#i-lock"/></svg><div><b>Stays on this phone</b><span>Venx reads your media library directly. Your files are never moved or sent anywhere.</span></div></div>
+      <div class="fact"><svg class="ico"><use href="#i-note"/></svg><div><b>Plays in the background</b><span>Notification, lock screen and Bluetooth controls come from the system player.</span></div></div>
+    </div>
+    <div class="onboard-foot"><svg class="ico"><use href="#i-lock"/></svg><span>If your music is on an SD card or a folder Android has not indexed yet, it may not appear. Rescan from Settings after the phone indexes it.</span></div>
   </div>`;
 }
 
@@ -321,6 +357,20 @@ export function renderArtist(key) {
   viewState.vlist.set(viewState.list);
 }
 
+export function renderGenre(key) {
+  const all = lib.tracks.filter((t) => ((t.genre || '').trim() || 'Unknown genre') === key);
+  const list = sortedTracks(all, 'artist', 'asc');
+  viewState.list = list;
+  viewState.context = key;
+  view.innerHTML = `<div class="lib-stats" style="margin-top:6px">${esc(key)} · ${fmtCount(list.length, 'track')}</div>
+    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button></div>
+    <div class="tracks" id="trackList"></div>`;
+  const mount = $('#trackList');
+  if (viewState.vlist) viewState.vlist.destroy();
+  viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
+  viewState.vlist.set(list);
+}
+
 export function renderFolder(key) {
   const f = folders().find((x) => x.key === key);
   const view = $('#view');
@@ -376,7 +426,7 @@ export async function renderSettings() {
         </div>
         <div class="accent-row">
           <span class="accent-label">Accent</span>
-          ${[['art', 'From artwork'], ['auto', 'Theme'], ['brass', 'Brass'], ['rose', 'Rose'], ['moss', 'Moss'], ['ice', 'Ice'], ['clay', 'Clay']]
+          ${[['auto', 'Theme'], ['blue', 'Blue'], ['brass', 'Brass'], ['rose', 'Rose'], ['moss', 'Moss'], ['ice', 'Ice'], ['clay', 'Clay'], ['art', 'Artwork']]
             .map(([k, label]) => `<button class="accent-chip ${(k === 'art' && s.accentFromArt) || (!s.accentFromArt && (s.accent === k || (k === 'auto' && (!s.accent || s.accent === 'auto')))) ? 'is-on' : ''}"
               data-accent-set="${k}" title="${label}"><i class="ac-${k}"></i></button>`).join('')}
         </div>
@@ -440,6 +490,8 @@ export async function renderSettings() {
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
           <span class="set-row-text"><b>${fmtCount(pls.length, 'playlist')}</b><span>${esc(pls.map((p) => p.name).slice(0, 4).join(', '))}</span></span></div>` : ''}
+        <button class="set-row" data-act="diagnostics"><svg class="ico"><use href="#i-phone"/></svg>
+          <span class="set-row-text"><b>Device check</b><span>What the Android side sees: permission, media rows, player service</span></span></button>
         <button class="set-row" data-act="clear-library"><svg class="ico"><use href="#i-trash"/></svg>
           <span class="set-row-text"><b style="color:#e0674f">Clear library</b><span>Forget the index. Your files are untouched.</span></span></button>
       </div>

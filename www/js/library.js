@@ -454,8 +454,17 @@ export async function importNativeLibrary() {
     toast(info.message || 'Permission needed to read your music');
     return 0;
   }
-  const found = await native.scan();
-  if (!found?.length) { toast('No music found on this device'); return 0; }
+  let found = await native.scan();
+  if (found && !Array.isArray(found) && found.needsPermission) {
+    const again = await native.requestPermission();
+    if (!again.ok) { toast('Access to your music was not granted'); return 0; }
+    found = await native.scan();
+  }
+  if (!Array.isArray(found)) found = [];
+  if (!found.length) {
+    toast('No audio files found in this phone\'s media library', 3200);
+    return 0;
+  }
   const sourceId = 'src_native';
   let source = lib.sources.find((s) => s.id === sourceId);
   if (!source) {

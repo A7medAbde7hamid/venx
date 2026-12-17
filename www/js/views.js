@@ -168,6 +168,7 @@ export async function renderLibrary() {
 }
 
 function onboarding() {
+  if (native.available()) return nativeOnboarding();
   return `<div class="onboard">
     <div class="onboard-kicker">Venx</div>
     <h2>Bring your<br><em>whole</em> library.</h2>
@@ -182,6 +183,22 @@ function onboarding() {
       <div class="fact"><svg class="ico"><use href="#i-note"/></svg><div><b>No account, no ads</b><span>No sign in, no tracking, no recommendation feed.</span></div></div>
     </div>
     <div class="onboard-foot"><svg class="ico"><use href="#i-lock"/></svg><span>On desktop and Android Chrome you can point Venx at a folder once and it stays connected.</span></div>
+  </div>`;
+}
+
+function nativeOnboarding() {
+  return `<div class="onboard">
+    <div class="onboard-kicker">Venx</div>
+    <h2>Your music.<br><em>This phone.</em></h2>
+    <p class="lede">Venx reads the music already on this device. Nothing is uploaded, nothing is copied, and no account is needed.</p>
+    <div class="onboard-actions">
+      <button class="btn btn-primary" data-act="import-native"><svg class="ico"><use href="#i-phone"/></svg>Allow access and scan</button>
+    </div>
+    <div class="onboard-facts">
+      <div class="fact"><svg class="ico"><use href="#i-lock"/></svg><div><b>Stays on this phone</b><span>Venx reads your media library directly. Your files are never moved or sent anywhere.</span></div></div>
+      <div class="fact"><svg class="ico"><use href="#i-note"/></svg><div><b>Plays in the background</b><span>Notification, lock screen and Bluetooth controls come from the system player.</span></div></div>
+    </div>
+    <div class="onboard-foot"><svg class="ico"><use href="#i-lock"/></svg><span>If your music is on an SD card or a folder Android has not indexed yet, it may not appear. Rescan from Settings after the phone indexes it.</span></div>
   </div>`;
 }
 
@@ -440,6 +457,8 @@ export async function renderSettings() {
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
           <span class="set-row-text"><b>${fmtCount(pls.length, 'playlist')}</b><span>${esc(pls.map((p) => p.name).slice(0, 4).join(', '))}</span></span></div>` : ''}
+        <button class="set-row" data-act="diagnostics"><svg class="ico"><use href="#i-phone"/></svg>
+          <span class="set-row-text"><b>Device check</b><span>What the Android side sees: permission, media rows, player service</span></span></button>
         <button class="set-row" data-act="clear-library"><svg class="ico"><use href="#i-trash"/></svg>
           <span class="set-row-text"><b style="color:#e0674f">Clear library</b><span>Forget the index. Your files are untouched.</span></span></button>
       </div>

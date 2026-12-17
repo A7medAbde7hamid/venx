@@ -72,12 +72,13 @@ function parseHash() {
 }
 
 const TOPBAR = {
-  library: { kicker: 'Your library', title: 'Library', actions: ['sort', 'import'] },
+  library: { kicker: 'Your library', title: 'Library', actions: ['import'] },
   recent: { kicker: 'History', title: 'Recently played', actions: ['import'] },
   favourites: { kicker: 'Your picks', title: 'Favourites', actions: ['import'] },
   search: { kicker: 'Find', title: 'Search', actions: [] },
   settings: { kicker: 'Venx', title: 'Settings', actions: [] },
   album: { kicker: 'Album', title: '', actions: [] },
+  genre: { kicker: 'Genre', title: '', actions: [] },
   artist: { kicker: 'Artist', title: '', actions: [] },
   folder: { kicker: 'Folder', title: '', actions: [] },
   playlist: { kicker: 'Playlist', title: '', actions: [] },
@@ -108,6 +109,7 @@ async function render() {
     case 'album': V.renderAlbum(route.param); $('#viewTitle').textContent = 'Album'; break;
     case 'artist': V.renderArtist(route.param); $('#viewTitle').textContent = 'Artist'; break;
     case 'folder': V.renderFolder(route.param); $('#viewTitle').textContent = 'Folder'; break;
+    case 'genre': V.renderGenre(route.param); $('#viewTitle').textContent = 'Genre'; break;
     case 'playlist': await V.renderPlaylist(route.param); $('#viewTitle').textContent = 'Playlist'; break;
     default: location.hash = '#/library';
   }
@@ -262,6 +264,8 @@ function wire() {
     if (artist) { location.hash = `#/artist/${encodeURIComponent(artist.dataset.artistKey)}`; return; }
     const folder = e.target.closest('[data-folder-key]');
     if (folder) { location.hash = `#/folder/${encodeURIComponent(folder.dataset.folderKey)}`; return; }
+    const genre = e.target.closest('[data-genre-key]');
+    if (genre) { location.hash = `#/genre/${encodeURIComponent(genre.dataset.genreKey)}`; return; }
     const themeTile = e.target.closest('[data-theme-set]');
     if (themeTile) { await setSettings({ theme: themeTile.dataset.themeSet }); await applyTheme(); V.renderSettings(); return; }
 
@@ -488,7 +492,22 @@ async function handleAction(act, el) {
       if (p) V.openPlaylistMenu(p);
       break;
     }
-    case 'import-native': await importNativeLibrary(); await render(); break;
+    case 'import-native': {
+      const n = await importNativeLibrary();
+      await render();
+      if (!n) toast('Nothing imported. Check the device check row in Settings.', 3200);
+      break;
+    }
+    case 'diagnostics': {
+      const d = await native.diagnostics();
+      openSheet({
+        title: 'Device check',
+        body: `<pre class="diag">${esc(JSON.stringify(d, null, 2))}</pre>
+          <div style="padding:0 16px 14px;color:var(--muted);font-size:12px;line-height:1.5">
+          If a scan finds nothing, mediaRows tells us whether Android itself has indexed any audio.</div>`,
+      });
+      break;
+    }
     default: break;
   }
 }

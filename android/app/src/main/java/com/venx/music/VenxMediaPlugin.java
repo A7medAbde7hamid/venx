@@ -112,78 +112,115 @@ public class VenxMediaPlugin extends Plugin {
     @PluginMethod
     public void scan(PluginCall call) {
         if (!hasAudioPermission()) {
-            call.reject("Permission not granted");
+            JSObject ret = new JSObject();
+            ret.put("tracks", new JSArray());
+            ret.put("needsPermission", true);
+            call.resolve(ret);
             return;
         }
-        JSArray out = new JSArray();
-        ContentResolver cr = getContext().getContentResolver();
-        String[] projection = new String[]{
-                MediaStore.Audio.Media._ID,
-                MediaStore.Audio.Media.TITLE,
-                MediaStore.Audio.Media.ARTIST,
-                MediaStore.Audio.Media.ALBUM,
-                MediaStore.Audio.Media.ALBUM_ARTIST,
-                MediaStore.Audio.Media.ALBUM_ID,
-                MediaStore.Audio.Media.DURATION,
-                MediaStore.Audio.Media.SIZE,
-                MediaStore.Audio.Media.TRACK,
-                MediaStore.Audio.Media.YEAR,
-                MediaStore.Audio.Media.DATA,
-                MediaStore.Audio.Media.DISPLAY_NAME,
-                MediaStore.Audio.Media.DATE_MODIFIED,
-                MediaStore.Audio.Media.MIME_TYPE,
-        };
-        String selection = MediaStore.Audio.Media.IS_MUSIC + "!= 0";
-        Cursor c = null;
-        try {
-            c = cr.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, selection, null,
-                    MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC");
-            if (c != null) {
-                int idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID);
-                int titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE);
-                int artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST);
-                int albumCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM);
-                int albumArtistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ARTIST);
-                int albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID);
-                int durCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
-                int sizeCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE);
-                int trackCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK);
-                int yearCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR);
-                int dataCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA);
-                int nameCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME);
-                int modCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED);
-                int mimeCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE);
-                while (c.moveToNext()) {
-                    JSObject t = new JSObject();
-                    long id = c.getLong(idCol);
-                    t.put("id", id);
-                    t.put("uri", MEDIA_URI + id);
-                    t.put("title", c.getString(titleCol));
-                    t.put("artist", c.getString(artistCol));
-                    t.put("album", c.getString(albumCol));
-                    t.put("albumArtist", c.getString(albumArtistCol));
-                    t.put("albumId", c.getLong(albumIdCol));
-                    t.put("duration", c.getLong(durCol));
-                    t.put("size", c.getLong(sizeCol));
-                    t.put("track", c.getInt(trackCol) % 1000);
-                    t.put("year", c.getString(yearCol));
-                    t.put("mtime", c.getLong(modCol) * 1000L);
-                    t.put("mime", c.getString(mimeCol));
-                    String path = c.getString(dataCol);
-                    t.put("path", path);
-                    t.put("folder", folderOf(path));
-                    t.put("name", c.getString(nameCol));
-                    out.put(t);
+        final PluginCall pending = call;
+        // The query can take seconds on a big library; never on the UI thread.
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                JSArray out = new JSArray();
+                int seen = 0;
+                String error = null;
+                ContentResolver cr = getContext().getContentResolver();
+                String[] projection = new String[]{
+                        MediaStore.Audio.Media._ID,
+                        MediaStore.Audio.Media.TITLE,
+                        MediaStore.Audio.Media.ARTIST,
+                        MediaStore.Audio.Media.ALBUM,
+                        MediaStore.Audio.Media.ALBUM_ARTIST,
+                        MediaStore.Audio.Media.ALBUM_ID,
+                        MediaStore.Audio.Media.DURATION,
+                        MediaStore.Audio.Media.SIZE,
+                        MediaStore.Audio.Media.TRACK,
+                        MediaStore.Audio.Media.YEAR,
+                        MediaStore.Audio.Media.DATA,
+                        MediaStore.Audio.Media.DISPLAY_NAME,
+                        MediaStore.Audio.Media.DATE_MODIFIED,
+                        MediaStore.Audio.Media.MIME_TYPE,
+                };
+                // No IS_MUSIC filter: Android's own flag hides plenty of real
+                // files (no album tag, unusual folders). Take everything the
+                // media database knows about and filter by duration below.
+                String selection = MediaStore.Audio.Media.DURATION + " > 10000";
+                Cursor c = null;
+                try {
+                    c = cr.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, selection, null,
+                            MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC");
+                    if (c != null) {
+                        int idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID);
+                        int titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE);
+                        int artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST);
+                        int albumCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM);
+                        int albumArtistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ARTIST);
+                        int albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID);
+                        int durCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
+                        int sizeCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE);
+                        int trackCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK);
+                        int yearCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR);
+                        int dataCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA);
+                        int nameCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME);
+                        int modCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED);
+                        int mimeCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE);
+                        while (c.moveToNext()) {
+                            seen++;
+                            JSObject t = new JSObject();
+                            long id = c.getLong(idCol);
+                            t.put("id", id);
+                            t.put("uri", MEDIA_URI + id);
+                            t.put("title", c.getString(titleCol));
+                            t.put("artist", c.getString(artistCol));
+                            t.put("album", c.getString(albumCol));
+                            t.put("albumArtist", c.getString(albumArtistCol));
+                            t.put("albumId", c.getLong(albumIdCol));
+                            t.put("duration", c.getLong(durCol));
+                            t.put("size", c.getLong(sizeCol));
+                            t.put("track", c.getInt(trackCol) % 1000);
+                            t.put("year", c.getString(yearCol));
+                            t.put("mtime", c.getLong(modCol) * 1000L);
+                            t.put("mime", c.getString(mimeCol));
+                            String path = c.getString(dataCol);
+                            t.put("path", path);
+                            t.put("folder", folderOf(path));
+                            t.put("name", c.getString(nameCol));
+                            out.put(t);
+                        }
+                    }
+                } catch (Exception e) {
+                    error = e.getClass().getSimpleName() + ": " + e.getMessage();
+                } finally {
+                    if (c != null) c.close();
                 }
+                JSObject ret = new JSObject();
+                ret.put("tracks", out);
+                ret.put("scanned", seen);
+                if (error != null) ret.put("error", error);
+                pending.resolve(ret);
             }
-        } catch (Exception e) {
-            call.reject("Scan failed: " + e.getMessage());
-            return;
-        } finally {
-            if (c != null) c.close();
-        }
+        }).start();
+    }
+
+    @PluginMethod
+    public void diagnostics(PluginCall call) {
         JSObject ret = new JSObject();
-        ret.put("tracks", out);
+        ret.put("sdk", Build.VERSION.SDK_INT);
+        ret.put("permission", hasAudioPermission());
+        ret.put("permissionName", audioPermission());
+        ret.put("serviceAlive", MediaPlaybackService.get() != null);
+        try {
+            ContentResolver cr = getContext().getContentResolver();
+            Cursor c = cr.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    new String[]{MediaStore.Audio.Media._ID}, null, null, null);
+            ret.put("mediaRows", c == null ? -1 : c.getCount());
+            if (c != null) c.close();
+        } catch (Exception e) {
+            ret.put("mediaRows", -1);
+            ret.put("mediaError", String.valueOf(e.getMessage()));
+        }
         call.resolve(ret);
     }
 
@@ -266,7 +303,9 @@ public class VenxMediaPlugin extends Plugin {
     @PluginMethod
     public void load(PluginCall call) {
         if (!ensureService()) {
-            call.reject("Player service unavailable");
+            JSObject err = new JSObject();
+            err.put("error", "service");
+            call.resolve(err);
             return;
         }
         ExoPlayer p = player();

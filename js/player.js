@@ -378,20 +378,14 @@ export async function restoreQueue(tracksById) {
   bus.emit('state', player);
   // do not autoplay on boot; just show it in the bar, ready to resume
   if (isNative()) {
-    try {
-      const artUrl = await native.artDataUrl(player.current);
-      await native.load({
-        uri: player.current.uri || `content://media/external/audio/media/${player.current.nativeId}`,
-        title: player.current.title, artist: player.current.artist, album: player.current.album || '',
-        artUrl, position: last.position || 0,
-      });
-      native.pause();
-      player._pos = last.position || 0;
-      player._dur = player.current.duration || 0;
-      player.playing = false;
-      syncPlayState();
-      bus.emit('time', { t: player._pos, d: player._dur });
-    } catch { /* noop */ }
+    // Do not start the playback service at boot: Android restricts foreground
+    // service starts outside a user gesture. We only restore the position and
+    // let the service come up when he actually presses play.
+    player._pos = last.position || 0;
+    player._dur = player.current.duration || 0;
+    player.playing = false;
+    syncPlayState();
+    bus.emit('time', { t: player._pos, d: player._dur });
     return true;
   }
   const a = audio();

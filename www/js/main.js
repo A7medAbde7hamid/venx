@@ -488,7 +488,22 @@ async function handleAction(act, el) {
       if (p) V.openPlaylistMenu(p);
       break;
     }
-    case 'import-native': await importNativeLibrary(); await render(); break;
+    case 'import-native': {
+      const n = await importNativeLibrary();
+      await render();
+      if (!n) toast('Nothing imported. Check the device check row in Settings.', 3200);
+      break;
+    }
+    case 'diagnostics': {
+      const d = await native.diagnostics();
+      openSheet({
+        title: 'Device check',
+        body: `<pre class="diag">${esc(JSON.stringify(d, null, 2))}</pre>
+          <div style="padding:0 16px 14px;color:var(--muted);font-size:12px;line-height:1.5">
+          If a scan finds nothing, mediaRows tells us whether Android itself has indexed any audio.</div>`,
+      });
+      break;
+    }
     default: break;
   }
 }

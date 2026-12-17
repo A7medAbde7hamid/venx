@@ -8,7 +8,20 @@ const plugin = () => cap()?.Plugins?.VenxMedia;
 
 export const native = {
   available() {
-    return !!(cap()?.isNativePlatform?.() && plugin());
+    const c = cap();
+    if (!c?.isNativePlatform?.()) return false;
+    if (plugin()) return true;
+    try { return !!c.isPluginAvailable?.('VenxMedia'); } catch { return false; }
+  },
+
+  async diagnostics() {
+    if (!this.available()) return { available: false, native: !!cap()?.isNativePlatform?.() };
+    try {
+      const d = await plugin().diagnostics();
+      return { available: true, ...d };
+    } catch (e) {
+      return { available: true, error: String(e?.message || e) };
+    }
   },
 
   async requestPermission() {
@@ -45,6 +58,7 @@ export const native = {
     if (!this.available()) return [];
     try {
       const res = await plugin().scan();
+      if (res?.needsPermission) return { needsPermission: true };
       return res?.tracks || [];
     } catch (e) {
       console.warn('native scan failed', e);
@@ -63,7 +77,8 @@ export const native = {
   async load({ uri, title, artist, album, artUrl, position = 0 }) {
     if (!this.available()) return false;
     try {
-      await plugin().load({ uri, title, artist, album, artUrl: artUrl || null, position });
+      const res = await plugin().load({ uri, title, artist, album, artUrl: artUrl || null, position });
+      if (res && res.error) return false;
       return true;
     } catch (e) { console.warn('native load failed', e); return false; }
   },

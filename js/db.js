@@ -71,9 +71,9 @@ export const db = {
 export const DEFAULTS = {
   theme: 'ink',             // ink | amoled | porcelain | dune | tide | system
   layout: 'cover',          // cover | console
-  seek: 'ring',             // ring | arc | wave | segments | playring | side | bar
-  accent: 'auto',           // auto | brass | rose | moss | ice | clay
-  accentFromArt: true,
+  seek: 'bar',              // bar | ring | arc | wave | segments | playring | side
+  accent: 'blue',           // blue | auto | brass | rose | moss | ice | clay
+  accentFromArt: false,
   volume: 1,
   rate: 1,
   sort: 'title',            // title | artist | album | added | duration
