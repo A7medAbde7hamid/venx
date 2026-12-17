@@ -479,19 +479,23 @@ export async function importNativeLibrary() {
     const fp = `native:${row.id}|${row.size || 0}`;
     if (fpIndex.has(fp)) continue;
     const id = `t_${hash(fp)}`;
+    // Embedded cover art lives in the audio file, so the lookup needs the
+    // track id; the legacy albumart provider returns nothing on modern Android.
     let artId = null;
     if (row.albumId && !artCacheKeys.has(row.albumId)) {
       artCacheKeys.add(row.albumId);
       try {
-        const dataUrl = await native.getArtwork(row.albumId);
+        const dataUrl = await native.getArtwork(row.albumId, row.id);
         if (dataUrl) {
           const blob = await (await fetch(dataUrl)).blob();
           artId = `art_a${row.albumId}`;
           await db.put('art', { id: artId, blob });
         }
       } catch { /* no art */ }
-    } else if (row.albumId) {
-      artId = `art_a${row.albumId}`;
+    }
+    if (!artId && row.albumId && artCacheKeys.has(row.albumId)) {
+      const known = lib.tracks.find((t) => t.albumId === row.albumId && t.artId);
+      if (known) artId = known.artId;
     }
     const track = {
       id, fp, name: row.title, relPath: row.path || row.title, folder: row.folder || '',
@@ -565,4 +569,39 @@ export async function folderArtFor(track) {
     } catch { /* next */ }
   }
   return null;
+}
+
+
+// Covers found after import: try each album once, in the background, so a
+// library imported before the artwork lookup worked fills itself in.
+let backfillRunning = false;
+export async function backfillArt() {
+  if (backfillRunning || !native.available()) return 0;
+  backfillRunning = true;
+  let fixed = 0;
+  try {
+    const pending = new Map();
+    for (const t of lib.tracks) {
+      if (t.src !== 'native' || t.artId || !t.albumId) continue;
+      if (!pending.has(t.albumId)) pending.set(t.albumId, []);
+      pending.get(t.albumId).push(t);
+    }
+    for (const [albumId, group] of pending) {
+      const dataUrl = await native.getArtwork(albumId, group[0].nativeId);
+      if (!dataUrl) continue;
+      const artId = `art_a${albumId}`;
+      try {
+        const blob = await (await fetch(dataUrl)).blob();
+        await db.put('art', { id: artId, blob });
+      } catch { continue; }
+      const touched = [];
+      for (const t of group) { t.artId = artId; touched.push(t); }
+      await saveTracks(touched);
+      fixed += touched.length;
+      if (fixed % 40 === 0) bus.emit('library', lib);
+    }
+    if (fixed) bus.emit('library', lib);
+  } catch { /* keep whatever we found */ }
+  backfillRunning = false;
+  return fixed;
 }

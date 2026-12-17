@@ -127,3 +127,161 @@ body[data-playing="true"] .np-art img{ transform:none; }
 }
 .np-extras .chip-btn .ico{ width:18px; height:18px; }
 .np-extras .chip-btn.is-on{ color:var(--accent); }
+
+/* ---------- second pass: quiet bottom, optional lyrics, softer motion ---------- */
+.np-lyrics{ display:none; }
+#np.show-lyrics .np-lyrics{ display:block; }
+
+.np-extras{ gap:6px; margin-top:20px; }
+.np-tool{
+  display:flex; align-items:center; gap:5px; height:40px; padding:0 12px; border-radius:12px;
+  color:var(--muted); font-size:11.5px; font-weight:500; transition:background .2s,color .2s,transform .15s;
+}
+.np-tool .ico{ width:19px; height:19px; }
+.np-tool i{ font-style:normal; font-variant-numeric:tabular-nums; }
+.np-tool:hover{ background:var(--hover); }
+.np-tool:active{ transform:scale(.95); }
+.np-tool.is-on{ color:var(--accent); }
+.np-tool.is-open{ background:var(--hover); color:var(--text); }
+
+.np-art{ transition:opacity .28s var(--ease), transform .4s var(--ease); }
+.np-art.is-swapping{ opacity:0; }
+.np-art img{ transition:opacity .28s var(--ease); }
+
+/* motion: longer, gentler, no jumps */
+.np{ transition:transform .52s cubic-bezier(.22,.61,.36,1); }
+.sheet{ transition:transform .46s cubic-bezier(.22,.61,.36,1); }
+.view > *{ animation-duration:.4s; }
+.track{ transition:background .22s var(--ease); }
+.iconbtn{ transition:background .22s, transform .22s var(--ease), color .22s; }
+.playbtn{ transition:transform .22s var(--spring), box-shadow .3s, background .3s; }
+.np-title, .np-artist{ transition:color .3s; }
+
+/* the sleep label only shows when a timer is running */
+#npSleepLabel:empty{ display:none; }
+
+/* ---------- second pass: quiet bottom, optional lyrics, softer motion ---------- */
+.np-lyrics{ display:none; }
+#np.show-lyrics .np-lyrics{ display:block; }
+
+.np-extras{ gap:6px; margin-top:20px; }
+.np-tool{
+  display:flex; align-items:center; gap:5px; height:40px; padding:0 12px; border-radius:12px;
+  color:var(--muted); font-size:11.5px; font-weight:500; transition:background .2s,color .2s,transform .15s;
+}
+.np-tool .ico{ width:19px; height:19px; }
+.np-tool i{ font-style:normal; font-variant-numeric:tabular-nums; }
+.np-tool:hover{ background:var(--hover); }
+.np-tool:active{ transform:scale(.95); }
+.np-tool.is-on{ color:var(--accent); }
+.np-tool.is-open{ background:var(--hover); color:var(--text); }
+
+.np-art{ transition:opacity .28s var(--ease), transform .4s var(--ease); }
+.np-art.is-swapping{ opacity:0; }
+.np-art img{ transition:opacity .28s var(--ease); }
+
+/* motion: longer, gentler, no jumps */
+.np{ transition:transform .52s cubic-bezier(.22,.61,.36,1); }
+.sheet{ transition:transform .46s cubic-bezier(.22,.61,.36,1); }
+.view > *{ animation-duration:.4s; }
+.track{ transition:background .22s var(--ease); }
+.iconbtn{ transition:background .22s, transform .22s var(--ease), color .22s; }
+.playbtn{ transition:transform .22s var(--spring), box-shadow .3s, background .3s; }
+.np-title, .np-artist{ transition:color .3s; }
+
+/* the sleep label only shows when a timer is running */
+#npSleepLabel:empty{ display:none; }
+
+/* ---------- third pass: bottom stack, sticky header, placeholders ---------- */
+:root{ --tab-h:66px; --bar-gap:14px; }
+html.native{ --safe-b:22px; }
+
+.playerbar{
+  bottom:calc(var(--tab-h) + var(--safe-b) + var(--bar-gap));
+  left:12px; right:12px;
+}
+.main{
+  padding-bottom:calc(var(--tab-h) + var(--safe-b) + var(--bar-gap) + 58px + 26px);
+}
+.tabbar{ height:calc(var(--tab-h) + var(--safe-b)); padding-bottom:var(--safe-b); }
+
+/* the header is a solid surface: nothing scrolls through it */
+.topbar{
+  background:var(--bg);
+  border-bottom:1px solid var(--line);
+  padding-bottom:10px;
+}
+body[data-scrolled="true"] .topbar{ background:var(--bg); }
+.view{ padding-top:2px; }
+
+/* placeholder artwork: deterministic tint plus initials, never a broken square */
+.art-ph{
+  background:linear-gradient(155deg,
+    hsl(var(--ph-h, 30) 22% 32%),
+    hsl(calc(var(--ph-h, 30) + 26) 26% 16%));
+  display:grid; place-items:center; overflow:hidden;
+  color:rgba(255,255,255,.62); font-size:12px; font-weight:600; letter-spacing:.02em;
+  text-transform:none;
+}
+.art-ph span{ transform:translateY(1px); }
+.track-art.art-ph span{ font-size:13px; }
+.card-art.art-ph span{ font-size:20px; }
+.hero-art.art-ph span{ font-size:34px; }
+.pb-art.art-ph span{ font-size:11px; }
+.np-art.art-ph span{ font-size:44px; }
+
+/* bidi: each field resolves its own direction */
+.track-sub bdi, .card-sub bdi{ unicode-bidi:isolate; }
+.track-sub .dot{ margin:0 5px; opacity:.55; }
+
+.art-box{ position:relative; overflow:hidden; background:#1b1b1f; display:block; }
+.art-box .art-ph-layer{
+  position:absolute; inset:0; display:grid; place-items:center;
+  background:linear-gradient(155deg,
+    hsl(var(--ph-h, 30) 20% 33%),
+    hsl(calc(var(--ph-h, 30) + 28) 24% 17%));
+  color:rgba(255,255,255,.66); font-size:12px; font-weight:600;
+}
+.art-box img{ position:relative; z-index:1; width:100%; height:100%; object-fit:cover; display:block; }
+.art-box.card-art .art-ph-layer span{ font-size:20px; }
+.art-box.hero-art .art-ph-layer span{ font-size:34px; }
+.art-box.pb-art .art-ph-layer span{ font-size:11px; }
+.art-box.np-art .art-ph-layer span{ font-size:44px; }
+
+/* the tab bar is a solid surface, not glass: rows must never read through it */
+.tabbar{
+  background:var(--bg);
+  backdrop-filter:none; -webkit-backdrop-filter:none;
+  border-top:1px solid var(--line);
+}
+.playerbar{ box-shadow:0 10px 30px rgba(0,0,0,.45); }
+
+/* ---------- now playing: balanced column, controls within reach ---------- */
+.np-body{ justify-content:space-between; gap:0; }
+.np-art-wrap{
+  flex:0 0 auto; display:grid; place-items:center;
+  margin:10px 0 0; padding:0;
+}
+.np-art{ width:min(86vw, 360px); max-width:100%; aspect-ratio:1; }
+.np-titles{ margin-top:14px; }
+.np-timeline{ margin-top:10px; }
+.np-controls{ margin-top:12px; }
+.np-extras{ margin-top:12px; margin-bottom:2px; }
+#np.show-lyrics .np-body{ justify-content:flex-start; }
+#np.show-lyrics .np-art-wrap{ flex:0 0 auto; margin:2px 0 10px; }
+#np.show-lyrics .np-art{ width:min(46vw, 148px); }
+#np.show-lyrics .np-titles{ margin-top:0; }
+#np.show-lyrics .np-title{ font-size:19px; }
+#np.show-lyrics .np-lyrics{ flex:1 1 auto; min-height:0; overflow-y:auto; }
+.np-extras{ justify-content:center; }
+
+/* the mini player is a solid surface too, and it stacks flush on the tabs */
+.playerbar{
+  background:var(--bg);
+  backdrop-filter:none; -webkit-backdrop-filter:none;
+  left:0; right:0;
+  bottom:calc(var(--tab-h) + var(--safe-b));
+  border:0; border-top:1px solid var(--line);
+  border-radius:14px 14px 0 0;
+}
+.pb-progress{ bottom:4px; left:16px; right:16px; height:2px; border-radius:2px; }

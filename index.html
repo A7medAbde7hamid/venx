@@ -176,13 +176,12 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
       <button class="iconbtn" id="npRepeat" aria-label="Repeat"><svg class="ico"><use href="#i-repeat"/></svg></button>
     </div>
     <div class="np-extras">
-      <button class="chip-btn" id="npVolumeBtn" aria-label="Volume">
-        <svg class="ico"><use href="#i-volume"/></svg>
+      <button class="np-tool" id="npSpeedBtn" aria-label="Playback speed"><svg class="ico"><use href="#i-speed"/></svg><i id="npSpeedLabel">1&times;</i></button>
+      <button class="np-tool" id="npSleepBtn" aria-label="Sleep timer"><svg class="ico"><use href="#i-moon"/></svg><i id="npSleepLabel"></i></button>
+      <button class="np-tool" id="npVolumeBtn" aria-label="Volume"><svg class="ico"><use href="#i-volume"/></svg>
         <span class="vol-wrap"><input type="range" class="vol-range" id="npVol" min="0" max="100" value="100" aria-label="Volume"></span>
       </button>
-      <button class="chip-btn" id="npSpeedBtn" aria-label="Playback speed"><svg class="ico"><use href="#i-speed"/></svg><span id="npSpeedLabel">1&times;</span></button>
-      <button class="chip-btn" id="npSleepBtn" aria-label="Sleep timer"><svg class="ico"><use href="#i-moon"/></svg><span id="npSleepLabel">Sleep</span></button>
-      <button class="chip-btn" id="npQueueChip" aria-label="Queue"><svg class="ico"><use href="#i-queue"/></svg><span>Queue</span></button>
+      <button class="np-tool" id="npLyricsBtn" aria-label="Lyrics"><svg class="ico"><use href="#i-note"/></svg></button>
     </div>
     <div class="np-lyrics" id="npLyrics"></div>
   </div>

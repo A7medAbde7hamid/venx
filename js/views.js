@@ -16,23 +16,41 @@ export const viewState = {
 };
 
 // ---------- small builders ----------
-function artBox(artId, cls = 'track-art', icon = 'i-note') {
-  const url = artUrl(artId);
-  return `<span class="${cls}">${artId
-    ? `<img data-art="${esc(artId)}" alt="" loading="lazy" decoding="async" ${url ? `src="${url}"` : 'style="opacity:0"'}>`
-    : `<svg class="ico"><use href="#${icon}"/></svg>`}</span>`;
+function phFor(text) {
+  let h = 0;
+  const key = String(text || '');
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return h % 360;
+}
+
+function initialsFor(t) {
+  const src = (t?.album || t?.title || '').trim();
+  if (!src) return '♪';
+  const words = src.split(/\s+/).filter(Boolean);
+  return (words[0]?.[0] || '') + (words[1]?.[0] || '');
+}
+
+function artBox(track, cls = 'track-art', icon = 'i-note') {
+  const t = typeof track === 'string' ? { artId: track } : (track || {});
+  const hue = phFor(`${t.album || ''}${t.artist || ''}${t.title || ''}`);
+  const layer = `<span class="art-ph-layer" style="--ph-h:${hue}"><span dir="auto">${esc(initialsFor(t))}</span></span>`;
+  if (!t.artId) return `<span class="${cls} art-box">${layer}</span>`;
+  const url = artUrl(t.artId);
+  return `<span class="${cls} art-box">${layer}<img data-art="${esc(t.artId)}" alt="" loading="lazy" decoding="async" ${url ? `src="${url}"` : 'style="opacity:0"'}></span>`;
 }
 
 function trackRow(t, i, { showArt = true, sub = null } = {}) {
   const playing = player.current?.id === t.id;
-  const s = sub ?? [t.artist, t.album].filter(Boolean).join(' · ');
+  const subHtml = sub
+    ? esc(sub)
+    : `<bdi dir="auto">${esc(t.artist || '')}</bdi>${t.album ? `<span class="dot">·</span><bdi dir="auto">${esc(t.album)}</bdi>` : ''}`;
   return `<div class="track ${playing ? 'is-playing' : ''}" data-track-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.title)} by ${esc(t.artist)}">
     <span class="idx">${i + 1}</span>
     <span class="eq"><i></i><i></i><i></i></span>
-    ${showArt ? artBox(t.artId) : ''}
+    ${showArt ? artBox(t) : ''}
     <span class="track-meta">
       <span class="track-name" dir="auto">${esc(t.title)}</span>
-      <span class="track-sub" dir="auto">${esc(s)}</span>
+      <span class="track-sub">${subHtml}</span>
     </span>
     <span class="track-end">
       <span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
@@ -43,19 +61,15 @@ function trackRow(t, i, { showArt = true, sub = null } = {}) {
 
 function albumCard(a) {
   return `<button class="card" data-album-key="${esc(a.key)}">
-    <span class="card-art">${a.artId
-      ? `<img data-art="${esc(a.artId)}" alt="" loading="lazy" decoding="async" ${artUrl(a.artId) ? `src="${artUrl(a.artId)}"` : 'style="opacity:0"'}>`
-      : `<svg class="ico"><use href="#i-disc"/></svg>`}</span>
+    ${artBox({ artId: a.artId, album: a.album, artist: a.artist }, 'card-art', 'i-disc')}
     <span class="card-title" dir="auto">${esc(a.album)}</span>
-    <span class="card-sub" dir="auto">${esc(a.artist)}</span>
+    <span class="card-sub"><bdi dir="auto">${esc(a.artist)}</bdi></span>
   </button>`;
 }
 
 function artistCard(a) {
   return `<button class="card round" data-artist-key="${esc(a.key)}">
-    <span class="card-art">${a.artId
-      ? `<img data-art="${esc(a.artId)}" alt="" loading="lazy" decoding="async" ${artUrl(a.artId) ? `src="${artUrl(a.artId)}"` : 'style="opacity:0"'}>`
-      : `<svg class="ico"><use href="#i-person"/></svg>`}</span>
+    ${artBox({ artId: a.artId, album: a.artist, artist: a.artist }, 'card-art', 'i-person')}
     <span class="card-title" dir="auto">${esc(a.artist)}</span>
     <span class="card-sub">${fmtCount(a.tracks.length, 'track')}</span>
   </button>`;
@@ -119,9 +133,9 @@ export async function renderLibrary() {
       <div class="section-head"><h2 class="section-title">Recently played</h2>
         <button class="section-link" data-nav="recent">See all</button></div>
       <div class="scroller">${recent.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="recent">
-        <span class="card-art">${t.artId ? `<img data-art="${esc(t.artId)}" alt="" ${artUrl(t.artId) ? `src="${artUrl(t.artId)}"` : 'style="opacity:0"'}>` : `<svg class="ico"><use href="#i-note"/></svg>`}</span>
+        ${artBox(t, 'card-art')}
         <span class="card-title" dir="auto">${esc(t.title)}</span>
-        <span class="card-sub" dir="auto">${esc(t.artist)}</span>
+        <span class="card-sub"><bdi dir="auto">${esc(t.artist)}</bdi></span>
       </button>`).join('')}</div>
     </section>` : ''}
     <div class="tabbar-top" role="tablist">
@@ -282,8 +296,8 @@ function drawSearchResults() {
       <p style="color:var(--muted);font-size:13px;line-height:1.6">Everything is matched on this device, as you type. Titles, artists, albums, folders.</p></div>
       ${recent.length ? `<div class="section"><div class="section-head"><h2 class="section-title">Recently played</h2></div>
         <div class="scroller">${recent.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="recent">
-          <span class="card-art">${t.artId ? `<img data-art="${esc(t.artId)}" alt="" ${artUrl(t.artId) ? `src="${artUrl(t.artId)}"` : 'style="opacity:0"'}>` : `<svg class="ico"><use href="#i-note"/></svg>`}</span>
-          <span class="card-title" dir="auto">${esc(t.title)}</span><span class="card-sub" dir="auto">${esc(t.artist)}</span></button>`).join('')}</div></div>` : ''}`;
+          ${artBox(t, 'card-art')}
+          <span class="card-title" dir="auto">${esc(t.title)}</span><span class="card-sub"><bdi dir="auto">${esc(t.artist)}</bdi></span></button>`).join('')}</div></div>` : ''}`;
     hydrateArt(host);
     return;
   }
@@ -309,7 +323,7 @@ export function renderAlbum(key) {
   viewState.list = a.tracks;
   viewState.context = a.album;
   view.innerHTML = `<div class="hero">
-    <div class="hero-art">${a.artId ? `<img data-art="${esc(a.artId)}" alt="">` : `<svg class="ico"><use href="#i-disc"/></svg>`}</div>
+    ${artBox({ artId: a.artId, album: a.album, artist: a.artist }, 'hero-art', 'i-disc')}
     <div>
       <h2 dir="auto">${esc(a.album)}</h2>
       <div class="hero-meta">${esc(a.artist)}<span style="opacity:.4">·</span>${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(a.duration)}</div>
@@ -336,7 +350,7 @@ export function renderArtist(key) {
   viewState.context = a.artist;
   const albs = albums().filter((al) => a.tracks.some((t) => t.albumKey === al.key));
   view.innerHTML = `<div class="hero">
-    <div class="hero-art" style="border-radius:50%">${a.artId ? `<img data-art="${esc(a.artId)}" alt="">` : `<svg class="ico"><use href="#i-person"/></svg>`}</div>
+    ${artBox({ artId: a.artId, album: a.artist, artist: a.artist }, 'hero-art', 'i-person')}
     <div>
       <h2 dir="auto">${esc(a.artist)}</h2>
       <div class="hero-meta">${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtCount(albs.length, 'album')}</div>
@@ -514,7 +528,11 @@ export function renderPlayerBar() {
     ensureArt(t.artId).then((url) => {
       if (url && player.current?.id === t.id) art.innerHTML = `<img src="${url}" alt="">`;
     });
-  } else art.innerHTML = `<svg class="ico"><use href="#i-note"/></svg>`;
+  } else {
+    art.className = 'pb-art art-ph';
+    art.style.setProperty('--ph-h', phFor(`${t.album || ''}${t.artist || ''}`));
+    art.innerHTML = `<span dir="auto">${esc(initialsFor(t))}</span>`;
+  }
   syncButtons();
 }
 
@@ -541,7 +559,7 @@ export function syncButtons() {
 
   $('#npSpeedLabel').innerHTML = `${player.rate}&times;`;
   const sl = player.sleep;
-  $('#npSleepLabel').textContent = sl ? (sl.mode === 'track' ? 'End of track' : sleepCountdown()) : 'Sleep';
+  $('#npSleepLabel').textContent = sl ? (sl.mode === 'track' ? 'End' : sleepCountdown()) : '';
   $('#npSleepBtn').classList.toggle('is-on', !!sl);
 }
 
@@ -559,18 +577,20 @@ export async function updateNowPlaying(track) {
   $('#npAlbum').textContent = [track.album, track.year].filter(Boolean).join(' · ');
   $('#npContext').textContent = player.context ? `Playing from ${player.context}` : 'Playing from library';
   const artEl = $('#npArt');
-  if (track.artId) {
-    const url = await ensureArt(track.artId);
+  const url = track.artId ? await ensureArt(track.artId) : null;
+  // cross-fade the artwork instead of swapping it in a single frame
+  artEl.classList.add('is-swapping');
+  setTimeout(() => {
     if (url) {
+      artEl.className = 'np-art';
       artEl.innerHTML = `<img src="${url}" alt="">`;
-      $('#npBg').style.backgroundImage = `url("${url}")`;
-      np.classList.add('has-art');
+    } else {
+      artEl.className = 'np-art art-ph';
+      artEl.style.setProperty('--ph-h', phFor(`${track.album || ''}${track.artist || ''}`));
+      artEl.innerHTML = `<span dir="auto">${esc(initialsFor(track))}</span>`;
     }
-  } else {
-    artEl.innerHTML = `<svg class="ico"><use href="#i-note"/></svg>`;
-    $('#npBg').style.backgroundImage = '';
-    np.classList.remove('has-art');
-  }
+    requestAnimationFrame(() => artEl.classList.remove('is-swapping'));
+  }, 150);
   renderPlayerBar();
   syncButtons();
 }
@@ -582,7 +602,7 @@ export function updateTimes(t, d) {
   seekUI.set(t, d);
   const prog = $('#pbProgress i');
   if (prog) prog.style.width = `${pct}%`;
-  if (player.sleep) $('#npSleepLabel').textContent = player.sleep.mode === 'track' ? 'End of track' : sleepCountdown();
+  if (player.sleep) $('#npSleepLabel').textContent = player.sleep.mode === 'track' ? 'End' : sleepCountdown();
 }
 
 // ---------- sheets ----------
