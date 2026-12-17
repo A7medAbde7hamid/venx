@@ -60,6 +60,34 @@ export const native = {
     } catch { return null; }
   },
 
+  async load({ uri, title, artist, album, artUrl, position = 0 }) {
+    if (!this.available()) return false;
+    try {
+      await plugin().load({ uri, title, artist, album, artUrl: artUrl || null, position });
+      return true;
+    } catch (e) { console.warn('native load failed', e); return false; }
+  },
+  async play() { try { await plugin().play(); } catch {} },
+  async pause() { try { await plugin().pause(); } catch {} },
+  async seek(position) { try { await plugin().seek({ position }); } catch {} },
+  async setVolume(volume) { try { await plugin().setVolume({ volume }); } catch {} },
+  async setRate(rate) { try { await plugin().setRate({ rate }); } catch {} },
+  onProgress(cb) {
+    if (!this.available()) return;
+    plugin().addListener('progress', (data) => cb(data));
+  },
+  onEnded(cb) {
+    if (!this.available()) return;
+    plugin().addListener('ended', () => cb());
+  },
+  async artDataUrl(track) {
+    if (!this.available() || !track?.artId) return null;
+    try {
+      const res = await plugin().getArtwork({ trackId: String(track.nativeId), albumId: String(track.albumId || '') });
+      return res?.dataUrl || null;
+    } catch { return null; }
+  },
+
   async prepareTrack(track) {
     if (!this.available()) return null;
     try {

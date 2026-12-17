@@ -1,7 +1,7 @@
 // Venx — the seek surface. Seven shapes, one behaviour: drag to scrub, tap to
 // jump, elapsed and remaining time always visible. Changing shape never touches
 // the audio element, so playback carries on.
-import { seekFraction, player } from './player.js';
+import { seekFraction, player, position, duration } from './player.js';
 import { getSettings, setSettings, db } from './db.js';
 import { $, fmtTime, clamp, openSheet, closeSheet } from './ui.js';
 
@@ -20,7 +20,8 @@ const state = { kind: 'ring', drag: false, peaks: [] };
 export const seekUI = {
   async mount() {
     const s = await getSettings();
-    state.kind = s.seek || 'ring';
+    const layout = document.getElementById('np')?.dataset.layout;
+    state.kind = (layout === 'console' && (s.seek || 'ring') === 'ring') ? 'bar' : (s.seek || 'ring');
     build();
   },
   set(t, d) {
@@ -133,7 +134,7 @@ function build() {
     host.innerHTML = `<div class="seek-bar"><i class="seek-fill"></i><span class="seek-thumb"></span></div>`;
     wireLinear(host, () => host.querySelector('.seek-bar'));
   } else if (state.kind === 'ring') {
-    host.innerHTML = `<div class="seek-hint">Drag the ring to scrub</div>`;
+    host.innerHTML = hintHtml();
     if (wrap) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'seek-ring');
@@ -161,7 +162,7 @@ function build() {
     host.innerHTML = `<div class="seek-segments" id="seekSegments">${Array.from({ length: 40 }, () => '<i></i>').join('')}</div>`;
     wireLinear(host, () => host.querySelector('#seekSegments'));
   } else if (state.kind === 'playring') {
-    host.innerHTML = `<div class="seek-hint">Drag the ring around play</div>`;
+    host.innerHTML = hintHtml();
     if (play) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'seek-playring');
@@ -173,7 +174,7 @@ function build() {
       wireRing(svg, true);
     }
   } else if (state.kind === 'side') {
-    host.innerHTML = `<div class="seek-hint">Drag the side bar</div>`;
+    host.innerHTML = hintHtml();
     const rail = document.createElement('div');
     rail.className = 'seek-side';
     rail.id = 'seekSide';
@@ -181,8 +182,13 @@ function build() {
     $('#np').appendChild(rail);
     wireVertical(rail);
   }
-  const t = document.getElementById('audio')?.currentTime || 0;
-  seekUI.set(t, player.current?.duration || 0);
+  const t = position();
+  seekUI.set(t, duration());
+}
+
+function hintHtml() {
+  const text = { ring: 'Drag the ring to scrub', playring: 'Drag the ring around play', side: 'Drag the side bar' }[state.kind];
+  return text ? `<div class="seek-hint">${text}</div>` : '';
 }
 
 function progressFrom(clientX, el) {
@@ -197,7 +203,7 @@ function wireLinear(host, getEl) {
     if (!state.drag) return;
     const x = e.touches ? e.touches[0].clientX : e.clientX;
     const p = progressFrom(x, el);
-    seekUI.set(p * (player.current?.duration || 0), player.current?.duration || 0);
+    seekUI.set(p * (duration()), duration());
   };
   const down = (e) => { state.drag = true; el.setPointerCapture?.(e.pointerId); move(e); };
   const up = (e) => {
@@ -221,7 +227,7 @@ function wireVertical(el) {
     const r = el.getBoundingClientRect();
     const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
     const p = clamp(y / r.height, 0, 1);
-    seekUI.set(p * (player.current?.duration || 0), player.current?.duration || 0);
+    seekUI.set(p * (duration()), duration());
   };
   const up = (e) => {
     if (!state.drag) return;
@@ -248,7 +254,7 @@ function wireRing(svg, small = false) {
     if (a < 0) a += Math.PI * 2;
     return a / (Math.PI * 2);
   };
-  const move = (e) => { if (state.drag) seekUI.set(angleTo(e) * (player.current?.duration || 0), player.current?.duration || 0); };
+  const move = (e) => { if (state.drag) seekUI.set(angleTo(e) * (duration()), duration()); };
   svg.addEventListener('pointerdown', (e) => { state.drag = true; move(e); });
   svg.addEventListener('pointermove', move);
   svg.addEventListener('pointerup', (e) => { if (!state.drag) return; state.drag = false; seekFraction(angleTo(e)); });

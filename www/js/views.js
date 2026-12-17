@@ -1,7 +1,7 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
 import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists } from './library.js';
-import { player, setQueue } from './player.js';
+import { player, setQueue, position, duration } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt } from './ui.js';
 import { getSettings, setSettings } from './db.js';
 import { seekUI } from './seek.js';

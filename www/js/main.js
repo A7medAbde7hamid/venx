@@ -575,6 +575,7 @@ async function boot() {
   const qp = new URLSearchParams(location.search);
   if (qp.get('seek')) { await setSettings({ seek: qp.get('seek') }); }
   if (qp.get('theme')) { await setSettings({ theme: qp.get('theme') }); await applyTheme(); }
+  if (qp.get('layout')) { await setSettings({ layout: qp.get('layout') }); await applyTheme(); }
   await applyTheme();
   await seekUI.mount();
 

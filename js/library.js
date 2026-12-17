@@ -491,7 +491,7 @@ export async function importNativeLibrary() {
       genre: row.genre || '', composer: '', trackNo: row.track || 0, discNo: row.disc || 0, year: row.year || '',
       duration: row.duration ? Math.round(row.duration / 1000) : 0,
       size: row.size || 0, mtime: row.mtime || 0, artId,
-      sourceId, src: 'native', nativeId: row.id,
+      sourceId, src: 'native', nativeId: row.id, uri: row.uri, albumId: row.albumId,
       added: Date.now(), playedAt: 0, playCount: 0, fav: false,
       hay: `${row.title} ${row.artist} ${row.album} ${row.folder || ''}`.toLowerCase(),
     };

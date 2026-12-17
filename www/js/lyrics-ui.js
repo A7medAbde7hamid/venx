@@ -1,7 +1,7 @@
 // Venx — the lyrics surface: a three-line preview under the artwork, a full
 // sheet with tap-to-seek, and the tap-to-sync screen that turns a plain text
 // lyric into a timed one by hand.
-import { player, seekTo, toggle, play } from './player.js';
+import { player, seekTo, toggle, play, position } from './player.js';
 import { ensureLyrics, getCached, linesAt, saveManual, saveTiming, setOffset, plainToLines } from './lyrics.js';
 import { $, $$, escapeHtml as esc, openSheet, closeSheet, toast, fmtTime, isSheetOpen } from './ui.js';
 
@@ -27,7 +27,7 @@ export async function refreshLyrics(track) {
 export function renderPreview() {
   const host = $('#npLyrics');
   if (!host) return;
-  const t = player.current ? document.getElementById('audio')?.currentTime || 0 : 0;
+  const t = player.current ? position() : 0;
   if (!current || current.state === 'searching') {
     host.innerHTML = `<div class="lyr-state"><span class="lyr-dot"></span>Looking for lyrics…</div>`;
     return;
@@ -164,7 +164,7 @@ function wireLyricsSheet(host, track) {
     if (!isSheetOpen()) { clearInterval(iv); return; }
     const rows = $$('.lyr-row', host);
     if (!rows.length) return;
-    const { index } = linesAt(current, document.getElementById('audio')?.currentTime || 0);
+    const { index } = linesAt(current, position());
     rows.forEach((r, i) => r.classList.toggle('is-now', i === index));
   }, 500);
 }
@@ -232,7 +232,7 @@ export function openSyncScreen(track) {
   let nextIdx = lines.findIndex((l) => l.t == null);
   let history = [];
 
-  const now = () => document.getElementById('audio')?.currentTime || 0;
+  const now = () => position();
   const paint = () => {
     const rows = list.querySelectorAll('.sync-row');
     rows.forEach((r, i) => {

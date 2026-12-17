@@ -1,7 +1,7 @@
 // Venx service worker. App shell cache-first, so the player opens offline.
 // Nothing from the user's library is ever cached here: audio is read from disk
 // through file handles, and lyrics live in IndexedDB.
-const VERSION = 'venx-v2';
+const VERSION = 'venx-v3';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './css/app.css', './css/themes.css', './css/lyrics.css',
@@ -25,25 +25,24 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return; // lyrics API etc: straight to network
+  if (url.origin !== location.origin) return;
 
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
-    const hit = await cache.match(req, { ignoreSearch: true });
-    if (hit) {
-      // refresh in the background so the next launch has the new build
-      fetch(req).then((res) => { if (res.ok) cache.put(req, res.clone()); }).catch(() => {});
-      return hit;
-    }
     try {
       const res = await fetch(req);
-      if (res.ok && (req.destination === 'document' || url.pathname.match(/\.(css|js|woff2|png|svg|json)$/))) {
+      if (res && res.ok && (req.mode === 'navigate' || url.pathname.match(/\.(css|js|woff2|png|svg|json|webmanifest)$/))) {
         cache.put(req, res.clone());
       }
       return res;
     } catch {
-      if (req.mode === 'navigate') return cache.match('./index.html');
-      throw new Error('offline');
+      const hit = await cache.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      if (req.mode === 'navigate') {
+        const shell = await cache.match('./index.html');
+        if (shell) return shell;
+      }
+      return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
     }
   })());
 });

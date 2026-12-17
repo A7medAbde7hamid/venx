@@ -468,9 +468,9 @@ html.light .np-veil{
   padding:6px 22px calc(18px + var(--safe-b));overflow-y:auto;overscroll-behavior:contain;
   gap:0;
 }
-.np-art-wrap{display:flex;justify-content:center;margin:6px 0 20px}
+.np-art-wrap{display:flex;justify-content:center;margin:6px 0 20px;padding:0 18px}
 .np-art{
-  width:min(76vw,340px);aspect-ratio:1;border-radius:var(--r-md);overflow:hidden;position:relative;
+  width:100%;max-width:382px;aspect-ratio:1;border-radius:var(--r-md);overflow:hidden;position:relative;
   background:linear-gradient(150deg,rgb(var(--a1)/.55),rgb(var(--a2)/.8));
   box-shadow:var(--shadow-art);
   transition:transform .5s var(--ease-out),box-shadow .4s;

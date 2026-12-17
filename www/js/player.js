@@ -2,8 +2,23 @@
 // make a phone player feel finished: speed, volume, sleep timer, media keys.
 import { bus, clamp, fmtTime, toast, ensureArt } from './ui.js';
 import { getMeta, setMeta, getSettings, setSettings } from './db.js';
+import { native } from './native.js';
 
 const audio = () => document.getElementById('audio');
+const isNative = () => native.available();
+
+// The Android build never touches an <audio> element: WebView audio dies when
+// the app goes to the background. Position and duration come from ExoPlayer.
+export function position() {
+  if (isNative()) return player._pos || 0;
+  const a = audio();
+  return a && isFinite(a.currentTime) ? a.currentTime : 0;
+}
+export function duration() {
+  if (isNative()) return player._dur || player.current?.duration || 0;
+  const a = audio();
+  return a && isFinite(a.duration) && a.duration > 0 ? a.duration : (player.current?.duration || 0);
+}
 
 export const player = {
   queue: [],          // array of track objects
@@ -52,6 +67,17 @@ export function initPlayer({ resolve }) {
     player.playing = false;
     syncPlayState();
   });
+
+  if (isNative()) {
+    native.onProgress((d) => {
+      player._pos = d.position || 0;
+      player._dur = d.duration || player.current?.duration || 0;
+      if (d.playing !== player.playing) { player.playing = !!d.playing; syncPlayState(); }
+      bus.emit('time', { t: player._pos, d: player._dur });
+      schedulePersist();
+    });
+    native.onEnded(() => onEnded());
+  }
 
   if ('mediaSession' in navigator) {
     navigator.mediaSession.setActionHandler('play', () => player.play());
@@ -115,6 +141,30 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   player.current = track;
   bus.emit('track', track);
   setMediaSession(track);
+  if (isNative()) {
+    try {
+      const artUrl = await native.artDataUrl(track);
+      const ok = await native.load({
+        uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
+        title: track.title, artist: track.artist, album: track.album || '',
+        artUrl, position: seek || 0,
+      });
+      if (!ok) throw new Error('native load failed');
+      player._pos = seek || 0;
+      player._dur = track.duration || 0;
+      player.playing = autoplay;
+      syncPlayState();
+      bus.emit('state', player);
+      schedulePersist();
+      return;
+    } catch (err) {
+      console.warn('native playback failed', err);
+      toast('Playback failed for this track');
+      player.playing = false;
+      syncPlayState();
+      return;
+    }
+  }
   const a = audio();
   try {
     const url = await player._resolve(track);
@@ -165,8 +215,14 @@ export async function playTracks(tracks, track, context) {
 }
 
 export function toggle() { player.playing ? player.pause() : player.play(); }
-export function play() { audio().play().catch(() => {}); }
-export function pause() { audio().pause(); }
+export function play() {
+  if (isNative()) { native.play(); player.playing = true; syncPlayState(); return; }
+  audio().play().catch(() => {});
+}
+export function pause() {
+  if (isNative()) { native.pause(); player.playing = false; syncPlayState(); return; }
+  audio().pause();
+}
 
 export function next(auto = false) {
   if (!player.queue.length) return;
@@ -184,8 +240,7 @@ export function next(auto = false) {
 
 export function prev() {
   if (!player.queue.length) return;
-  const a = audio();
-  if (a.currentTime > 3.5) { seekTo(0); return; }
+  if (position() > 3.5) { seekTo(0); return; }
   if (player.shuffle) {
     if (player._orderPos > 0) { player._orderPos--; playIndex(player._order[player._orderPos]); }
     else { seekTo(0); }
@@ -201,24 +256,32 @@ function onEnded() {
 }
 
 export function seekTo(sec) {
+  if (isNative()) {
+    const d = duration();
+    const t = clamp(sec, 0, d || sec);
+    native.seek(t);
+    player._pos = t;
+    bus.emit('time', { t, d: d || 0 });
+    return;
+  }
   const a = audio();
   if (!isFinite(a.duration)) return;
   a.currentTime = clamp(sec, 0, a.duration);
   bus.emit('time', { t: a.currentTime, d: a.duration });
 }
 export function seekFraction(f) {
-  const a = audio();
-  if (!isFinite(a.duration)) return;
-  seekTo(f * a.duration);
+  const d = duration();
+  if (!d) return;
+  seekTo(f * d);
 }
 export function seekBy(delta) {
-  seekTo((audio().currentTime || 0) + delta);
+  seekTo(position() + delta);
 }
 
 export function setVolume(v, { persist = true } = {}) {
   player.volume = clamp(v, 0, 1);
   player.muted = player.volume === 0;
-  audio().volume = player.volume;
+  if (isNative()) native.setVolume(player.volume); else audio().volume = player.volume;
   bus.emit('volume', player.volume);
   if (persist) setSettings({ volume: player.volume });
 }
@@ -234,6 +297,7 @@ export function setRate(r) {
   bus.emit('rate', r);
 }
 function applyRate() {
+  if (isNative()) { native.setRate(player.rate); return; }
   const a = audio();
   if (a) a.playbackRate = player.rate;
   a?.preservesPitch !== undefined && (a.preservesPitch = true);
@@ -296,7 +360,7 @@ function persist() {
   setMeta('lastPlayback', {
     ids: player.queue.map((t) => t.id),
     index: player.index,
-    position: audio().currentTime || 0,
+    position: position(),
     context: player.context,
     at: Date.now(),
   });
@@ -313,6 +377,23 @@ export async function restoreQueue(tracksById) {
   bus.emit('track', player.current);
   bus.emit('state', player);
   // do not autoplay on boot; just show it in the bar, ready to resume
+  if (isNative()) {
+    try {
+      const artUrl = await native.artDataUrl(player.current);
+      await native.load({
+        uri: player.current.uri || `content://media/external/audio/media/${player.current.nativeId}`,
+        title: player.current.title, artist: player.current.artist, album: player.current.album || '',
+        artUrl, position: last.position || 0,
+      });
+      native.pause();
+      player._pos = last.position || 0;
+      player._dur = player.current.duration || 0;
+      player.playing = false;
+      syncPlayState();
+      bus.emit('time', { t: player._pos, d: player._dur });
+    } catch { /* noop */ }
+    return true;
+  }
   const a = audio();
   try {
     const url = await player._resolve(player.current);
