@@ -1,0 +1,562 @@
+// Venx — boot, routing and event wiring.
+import { openDB, getSettings, setSettings, db } from './db.js';
+import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, resolveUrl, toggleFavourite, recordPlay, requestAccess, permissionState, stats, listPlaylists, createPlaylist, clearLibrary, forgetSource } from './library.js';
+import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFraction, seekTo, setVolume, toggleMute, setRate, setSleep, stopSleep, toggleShuffle, cycleRepeat, restoreQueue } from './player.js';
+import { $, $$, bus, toast, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
+import * as V from './views.js';
+import { native } from './native.js';
+
+const state = { route: { name: 'library' }, lastAccent: null, accentToken: 0 };
+
+// ---------- theme ----------
+async function applyTheme() {
+  const s = await getSettings();
+  const resolved = s.theme === 'system'
+    ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+    : s.theme;
+  document.documentElement.dataset.theme = resolved;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', resolved === 'light' ? '#f2eee5' : '#08080b');
+  document.documentElement.dataset.accent = s.accentFromArt ? 'art' : 'fixed';
+  if (!s.accentFromArt) applyAccent(null, { dark: resolved === 'dark' });
+}
+
+matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', async () => {
+  const s = await getSettings();
+  if (s.theme === 'system') applyTheme();
+});
+
+// ---------- accent from artwork ----------
+async function accentForTrack(track) {
+  const s = await getSettings();
+  if (!s.accentFromArt) return;
+  const token = ++state.accentToken;
+  if (!track?.artId) { applyAccent(null, { dark: document.documentElement.dataset.theme !== 'light' }); return; }
+  const url = await ensureArt(track.artId);
+  if (!url) return;
+  const colors = await colorsFromUrl(url);
+  if (token !== state.accentToken) return; // a newer track won
+  // Low-chroma guard: a grey cover must not turn the whole UI to sludge.
+  if (colors) {
+    const [r, g, b] = colors.primary;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const chroma = (max - min) / 255;
+    const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    if (chroma < 0.12 || lum < 0.1) { applyAccent(null, { dark: document.documentElement.dataset.theme !== 'light' }); return; }
+  }
+  applyAccent(colors, { dark: document.documentElement.dataset.theme !== 'light' });
+}
+
+// ---------- routing ----------
+function parseHash() {
+  const raw = location.hash.replace(/^#\/?/, '');
+  const [name = 'library', ...rest] = raw.split('/');
+  return { name: name || 'library', param: rest.map(decodeURIComponent).join('/') };
+}
+
+const TOPBAR = {
+  library: { kicker: 'Your library', title: 'Library', actions: ['sort', 'import'] },
+  recent: { kicker: 'History', title: 'Recently played', actions: ['import'] },
+  favourites: { kicker: 'Your picks', title: 'Favourites', actions: ['import'] },
+  search: { kicker: 'Find', title: 'Search', actions: [] },
+  settings: { kicker: 'Venx', title: 'Settings', actions: [] },
+  album: { kicker: 'Album', title: '', actions: [] },
+  artist: { kicker: 'Artist', title: '', actions: [] },
+  folder: { kicker: 'Folder', title: '', actions: [] },
+  playlist: { kicker: 'Playlist', title: '', actions: [] },
+};
+
+const ACTION_ICONS = { sort: 'i-sort', import: 'i-folder-plus' };
+
+async function render() {
+  const route = parseHash();
+  state.route = route;
+  const cfg = TOPBAR[route.name] || TOPBAR.library;
+  $('#viewKicker').textContent = cfg.kicker;
+  $('#backBtn').hidden = ['library', 'recent', 'favourites', 'search', 'settings'].includes(route.name);
+
+  // topbar actions
+  $('#topbarActions').innerHTML = cfg.actions.map((a) =>
+    `<button class="iconbtn" data-act="${a === 'sort' ? 'sort-sheet' : 'import-menu'}" aria-label="${a}"><svg class="ico"><use href="#${ACTION_ICONS[a]}"/></svg></button>`).join('');
+
+  // sidebar / tabs active state
+  $$('.navitem,.tab').forEach((b) => b.classList.toggle('is-on', b.dataset.nav === route.name));
+
+  switch (route.name) {
+    case 'library': await V.renderLibrary(); $('#viewTitle').textContent = 'Library'; break;
+    case 'recent': V.renderRecent(); $('#viewTitle').textContent = 'Recently played'; break;
+    case 'favourites': V.renderFavourites(); $('#viewTitle').textContent = 'Favourites'; break;
+    case 'search': V.renderSearch(); $('#viewTitle').textContent = 'Search'; break;
+    case 'settings': await V.renderSettings(); $('#viewTitle').textContent = 'Settings'; break;
+    case 'album': V.renderAlbum(route.param); $('#viewTitle').textContent = 'Album'; break;
+    case 'artist': V.renderArtist(route.param); $('#viewTitle').textContent = 'Artist'; break;
+    case 'folder': V.renderFolder(route.param); $('#viewTitle').textContent = 'Folder'; break;
+    case 'playlist': await V.renderPlaylist(route.param); $('#viewTitle').textContent = 'Playlist'; break;
+    default: location.hash = '#/library';
+  }
+  window.scrollTo({ top: 0 });
+  hydrateArt($('#view'));
+  await renderSidebarPlaylists();
+}
+
+async function renderSidebarPlaylists() {
+  const host = $('#sidePlaylists');
+  if (!host) return;
+  const pls = await listPlaylists();
+  host.innerHTML = pls.slice(0, 14).map((p) => `<button class="navitem" data-playlist="${esc(p.id)}">
+    <svg class="ico"><use href="#i-queue"/></svg><span>${esc(p.name)}</span></button>`).join('');
+}
+
+// ---------- now playing ----------
+function openNP() {
+  if (!player.current) return;
+  const np = $('#np');
+  if (np.getAttribute('aria-hidden') === 'false') return;
+  np.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('no-scroll');
+  const from = $('#pbArt').getBoundingClientRect();
+  const to = $('#npArt').getBoundingClientRect();
+  if (from.width && to.width) {
+    const dx = (from.left + from.width / 2) - (to.left + to.width / 2);
+    const dy = (from.top + from.height / 2) - (to.top + to.height / 2);
+    const scale = from.width / to.width;
+    $('#npArt').animate(
+      [{ transform: `translate(${dx}px,${dy}px) scale(${scale})`, borderRadius: '9px', opacity: 0.9 },
+       { transform: 'none', borderRadius: '18px', opacity: 1 }],
+      { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)' },
+    );
+  }
+}
+function closeNP() {
+  const np = $('#np');
+  if (np.getAttribute('aria-hidden') === 'true') return;
+  np.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('no-scroll');
+}
+
+// ---------- import ----------
+async function pickFolder() {
+  if (native.available()) {
+    toast('Scanning this device…');
+    await importNativeLibrary();
+    await render();
+    return;
+  }
+  if (window.showDirectoryPicker) {
+    try {
+      const handle = await window.showDirectoryPicker({ mode: 'read', id: 'venx-music' });
+      toast('Reading folder…', 4000);
+      const n = await importDirectory(handle);
+      await render();
+      if (!n) toast('No audio files in that folder');
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      console.warn(err);
+    }
+  }
+  $('#filePicker').click();
+}
+
+async function pickFiles() {
+  if (window.showOpenFilePicker) {
+    try {
+      const handles = await window.showOpenFilePicker({ multiple: true, types: [{ description: 'Audio', accept: { 'audio/*': ['.mp3', '.m4a', '.flac', '.ogg', '.opus', '.wav', '.aac'] } }] });
+      const files = await Promise.all(handles.map((h) => h.getFile()));
+      await importFiles(files, { label: 'Picked files' });
+      await render();
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+  $('#filePicker').click();
+}
+
+function importMenu() {
+  openSheet({
+    title: 'Add music',
+    body: `
+      <button class="opt" data-im="folder"><svg class="ico"><use href="#i-folder-plus"/></svg>Choose a folder<span style="margin-left:auto;color:var(--muted);font-size:11.5px">Stays connected</span></button>
+      <button class="opt" data-im="files"><svg class="ico"><use href="#i-upload"/></svg>Pick individual files</button>
+      <button class="opt" data-im="playlist"><svg class="ico"><use href="#i-queue"/></svg>Import a playlist file</button>
+      ${native.available() ? `<button class="opt" data-im="native"><svg class="ico"><use href="#i-phone"/></svg>Scan this device</button>` : ''}`,
+    onMount: (body) => {
+      body.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-im]');
+        if (!b) return;
+        closeSheet();
+        const kind = b.dataset.im;
+        if (kind === 'folder') pickFolder();
+        if (kind === 'files') pickFiles();
+        if (kind === 'native') { await importNativeLibrary(); await render(); }
+        if (kind === 'playlist') importPlaylistFile();
+      });
+    },
+  });
+}
+
+function importPlaylistFile() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.m3u,.m3u8,.pls,.xspf,text/plain';
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const { importPlaylistText } = await import('./playlists-import.js');
+    const report = await importPlaylistText(text, file.name);
+    showImportReport(report);
+  };
+  input.click();
+}
+
+function showImportReport(r) {
+  openSheet({
+    title: `Playlist: ${r.matched} of ${r.total} matched`,
+    body: `<div style="padding:4px 14px 10px;color:var(--muted);font-size:13px;line-height:1.6">
+        ${r.exact} exact · ${r.fuzzy} fuzzy · ${r.unmatched} not in your library</div>
+      ${r.items.slice(0, 80).map((it) => `<div class="opt" style="cursor:default">
+        <svg class="ico" style="color:${it.track ? 'var(--accent)' : 'var(--muted)'}"><use href="#${it.track ? 'i-check' : 'i-x'}"/></svg>
+        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.label)}</span>
+        <span style="font-size:11px;color:var(--muted)">${it.track ? it.how : 'missing'}</span></div>`).join('')}
+      ${r.playlistId ? `<div style="padding:14px"><button class="btn btn-primary" style="width:100%" data-sheet-close>Saved as “${esc(r.name)}”</button></div>` : ''}`,
+  });
+  if (r.playlistId) renderSidebarPlaylists();
+}
+
+// ---------- events ----------
+function wire() {
+  document.addEventListener('click', async (e) => {
+    const navBtn = e.target.closest('[data-nav]');
+    if (navBtn) { location.hash = `#/${navBtn.dataset.nav}`; return; }
+    const plBtn = e.target.closest('[data-playlist]');
+    if (plBtn) { location.hash = `#/playlist/${encodeURIComponent(plBtn.dataset.playlist)}`; return; }
+    if (e.target.closest('#backBtn')) { history.length > 1 ? history.back() : (location.hash = '#/library'); return; }
+    if (e.target.closest('[data-sheet-close]')) { closeSheet(); return; }
+    if (e.target.closest('#sheetHost .sheet-scrim')) { closeSheet(); return; }
+
+    const seg = e.target.closest('[data-seg]');
+    if (seg) { await setSettings({ view: seg.dataset.seg }); V.renderLibrary(); return; }
+
+    const album = e.target.closest('[data-album-key]');
+    if (album) { location.hash = `#/album/${encodeURIComponent(album.dataset.albumKey)}`; return; }
+    const artist = e.target.closest('[data-artist-key]');
+    if (artist) { location.hash = `#/artist/${encodeURIComponent(artist.dataset.artistKey)}`; return; }
+    const folder = e.target.closest('[data-folder-key]');
+    if (folder) { location.hash = `#/folder/${encodeURIComponent(folder.dataset.folderKey)}`; return; }
+    const themeTile = e.target.closest('[data-theme-set]');
+    if (themeTile) { await setSettings({ theme: themeTile.dataset.themeSet }); await applyTheme(); V.renderSettings(); return; }
+
+    const trackEl = e.target.closest('[data-track-id]');
+    if (trackEl) {
+      if (e.target.closest('[data-act="track-menu"]')) return;
+      const id = trackEl.dataset.trackId;
+      const track = lib.byId.get(id);
+      if (!track) return;
+      const list = V.viewState.list.length ? V.viewState.list : lib.tracks;
+      const ctx = V.viewState.context;
+      const idx = list.findIndex((t) => t.id === id);
+      await setQueue(list, idx < 0 ? 0 : idx, ctx);
+      recordPlay(track);
+      haptic();
+      return;
+    }
+
+    const act = e.target.closest('[data-act]');
+    if (act) { await handleAction(act.dataset.act, act); return; }
+
+    // seek targets that are not inside the player
+    if (e.target.closest('#pbMain')) openNP();
+  });
+
+  // keyboard
+  document.addEventListener('keydown', async (e) => {
+    if (e.target.matches('input,textarea')) return;
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.code === 'ArrowRight' && e.shiftKey) { next(); }
+    else if (e.code === 'ArrowLeft' && e.shiftKey) { prev(); }
+    else if (e.code === 'Escape') { if (isSheetOpen()) closeSheet(); else closeNP(); }
+    else if (e.code === 'KeyF' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); location.hash = '#/search'; }
+    else if (e.code === 'Slash' && !e.metaKey) { e.preventDefault(); location.hash = '#/search'; setTimeout(() => $('#searchInput')?.focus(), 120); }
+  });
+
+  $('#npClose').addEventListener('click', closeNP);
+  $('#pbMain').addEventListener('click', openNP);
+  $('#npQueueBtn').addEventListener('click', V.openQueue);
+  $('#npQueueChip').addEventListener('click', V.openQueue);
+  $('#pbQueue').addEventListener('click', V.openQueue);
+  $('#npPlay').addEventListener('click', toggle);
+  $('#pbPlay').addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+  $('#npNext').addEventListener('click', () => next());
+  $('#pbNext').addEventListener('click', (e) => { e.stopPropagation(); next(); });
+  $('#npPrev').addEventListener('click', () => prev());
+  $('#pbPrev').addEventListener('click', (e) => { e.stopPropagation(); prev(); });
+  $('#npShuffle').addEventListener('click', toggleShuffle);
+  $('#pbShuffle').addEventListener('click', toggleShuffle);
+  $('#npRepeat').addEventListener('click', cycleRepeat);
+  $('#pbRepeat').addEventListener('click', cycleRepeat);
+  $('#npSpeedBtn').addEventListener('click', V.openSpeedSheet);
+  $('#npSleepBtn').addEventListener('click', V.openSleepSheet);
+  $('#npVolumeBtn').addEventListener('click', () => $('#npVolumeBtn').classList.toggle('is-open'));
+  $('#pbVolBtn').addEventListener('click', toggleMute);
+  $('#npLike').addEventListener('click', async () => { if (player.current) { await toggleFavourite(player.current.id); V.syncButtons(); V.renderPlayerBar(); } });
+  $('#pbLike').addEventListener('click', async () => { if (player.current) { await toggleFavourite(player.current.id); V.syncButtons(); V.renderPlayerBar(); } });
+
+  // seek bars
+  const wireSeek = (el, factor = 1) => {
+    if (!el) return;
+    const start = () => { el.dataset.dragging = '1'; };
+    const end = () => { seekFraction(Number(el.value) / 1000); delete el.dataset.dragging; };
+    el.addEventListener('pointerdown', start);
+    el.addEventListener('input', () => {
+      el.style.setProperty('--p', `${Number(el.value) / 10}%`);
+      const d = player.current?.duration || 0;
+      if (d) $('#npCur').textContent = fmtTime((Number(el.value) / 1000) * d);
+    });
+    el.addEventListener('change', end);
+    el.addEventListener('pointerup', end);
+    void factor;
+  };
+  wireSeek($('#npSeek'));
+  wireSeek($('#pbSeek'));
+
+  // volume
+  const volHandler = (el) => {
+    if (!el) return;
+    el.addEventListener('input', () => {
+      const v = Number(el.value) / 100;
+      setVolume(v, { persist: true });
+      el.style.setProperty('--p', `${el.value}%`);
+    });
+  };
+  volHandler($('#npVol'));
+  volHandler($('#pbVol'));
+
+  $('#filePicker').addEventListener('change', async (e) => {
+    if (!e.target.files?.length) return;
+    toast('Reading files…', 4000);
+    await importFiles(e.target.files, { label: 'Picked files' });
+    await render();
+    e.target.value = '';
+  });
+
+  // drag and drop
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    dragDepth++; $('#dropHint').classList.add('is-on');
+  });
+  window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('#dropHint').classList.remove('is-on'); });
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', async (e) => {
+    e.preventDefault(); dragDepth = 0; $('#dropHint').classList.remove('is-on');
+    const items = Array.from(e.dataTransfer.items || []);
+    const files = Array.from(e.dataTransfer.files || []);
+    if (items.length && items[0].webkitGetAsEntry) {
+      const entries = items.map((i) => i.webkitGetAsEntry()).filter(Boolean);
+      const dirs = entries.filter((en) => en.isDirectory);
+      if (dirs.length) {
+        // walk the dropped tree
+        const out = [];
+        const walk = (entry, prefix) => new Promise((res) => {
+          if (entry.isFile) entry.file((f) => { out.push({ file: f, relPath: prefix + f.name }); res(); });
+          else {
+            const reader = entry.createReader();
+            const readBatch = () => reader.readEntries(async (batch) => {
+              if (!batch.length) return res();
+              for (const b of batch) await walk(b, `${prefix}${entry.name}/`);
+              readBatch();
+            });
+            readBatch();
+          }
+        });
+        for (const d of dirs) await walk(d, '');
+        const audio = out.filter((o) => /\.(mp3|m4a|flac|ogg|opus|wav|aac|wma)$/i.test(o.file.name));
+        if (audio.length) {
+          const { importFiles: imp } = await import('./library.js');
+          await imp(audio.map((a) => a.file), { label: dirs[0].name || 'Dropped folder' });
+          await render();
+        }
+        return;
+      }
+    }
+    if (files.length) { await importFiles(files, { label: 'Dropped files' }); await render(); }
+  });
+
+  // scroll state for the frosted topbar
+  window.addEventListener('scroll', () => {
+    document.body.dataset.scrolled = String(window.scrollY > 12);
+  }, { passive: true });
+
+  window.addEventListener('hashchange', render);
+}
+
+async function handleAction(act, el) {
+  switch (act) {
+    case 'import-folder': pickFolder(); break;
+    case 'import-files': pickFiles(); break;
+    case 'import-menu': importMenu(); break;
+    case 'sort-sheet': V.openSortSheet(); break;
+    case 'play-list': {
+      const list = V.viewState.list;
+      if (list.length) { await setQueue(list, 0, V.viewState.context); recordPlay(list[0]); }
+      break;
+    }
+    case 'shuffle-list': {
+      const list = V.viewState.list.slice().sort(() => Math.random() - 0.5);
+      if (list.length) { if (!player.shuffle) toggleShuffle(); await setQueue(list, 0, V.viewState.context); recordPlay(list[0]); }
+      break;
+    }
+    case 'track-menu': {
+      const id = el.dataset.id;
+      const t = lib.byId.get(id);
+      if (t) V.openTrackMenu(t);
+      break;
+    }
+    case 'toggle-accent': {
+      const s = await getSettings();
+      await setSettings({ accentFromArt: !s.accentFromArt });
+      await applyTheme();
+      if (!s.accentFromArt) accentForTrack(player.current);
+      V.renderSettings();
+      break;
+    }
+    case 'speed-sheet': V.openSpeedSheet(); break;
+    case 'sleep-sheet': V.openSleepSheet(); break;
+    case 'forget-source': {
+      const id = el.dataset.id;
+      openSheet({
+        title: 'Remove this source?',
+        body: `<div style="padding:2px 16px 14px;color:var(--muted);font-size:13px;line-height:1.6">Venx forgets the index for this source. Your files are not touched.</div>
+          <button class="opt" data-confirm="1" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Remove</button>`,
+        onMount: (body) => body.addEventListener('click', async (e) => {
+          if (!e.target.closest('[data-confirm]')) return;
+          await forgetSource(id); closeSheet(); await render(); toast('Source removed');
+        }),
+      });
+      break;
+    }
+    case 'clear-library': {
+      openSheet({
+        title: 'Clear the library?',
+        body: `<div style="padding:2px 16px 14px;color:var(--muted);font-size:13px;line-height:1.6">This forgets every indexed track, playlist and cached lyric. Your audio files stay exactly where they are.</div>
+          <button class="opt" data-confirm="1" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Clear everything</button>`,
+        onMount: (body) => body.addEventListener('click', async (e) => {
+          if (!e.target.closest('[data-confirm]')) return;
+          await clearLibrary(); closeSheet(); await render(); toast('Library cleared');
+        }),
+      });
+      break;
+    }
+    case 'new-playlist': {
+      const name = prompt('Playlist name');
+      if (name?.trim()) { await createPlaylist(name.trim()); renderSidebarPlaylists(); toast('Playlist created'); }
+      break;
+    }
+    case 'album-menu': {
+      const key = state.route.param;
+      const { albums } = await import('./library.js');
+      const a = albums().find((x) => x.key === key);
+      if (a) V.openAlbumMenu(a);
+      break;
+    }
+    case 'playlist-menu': {
+      const pls = await listPlaylists();
+      const p = pls.find((x) => x.id === el.dataset.id);
+      if (p) V.openPlaylistMenu(p);
+      break;
+    }
+    case 'import-native': await importNativeLibrary(); await render(); break;
+    default: break;
+  }
+}
+
+// ---------- player wiring ----------
+function wirePlayer() {
+  bus.on('track', async (t) => {
+    V.updateNowPlaying(t);
+    accentForTrack(t);
+    document.title = t ? `${t.title} · Venx` : 'Venx';
+    if (t) recordPlay(t);
+    // refresh the visible list so the playing row shows its equaliser
+    if (V.viewState.vlist) V.viewState.vlist.draw(true);
+  });
+  bus.on('state', () => { V.syncButtons(); V.renderPlayerBar(); if (V.viewState.vlist) V.viewState.vlist.draw(true); });
+  bus.on('time', ({ t, d }) => V.updateTimes(t, d));
+  bus.on('volume', (v) => {
+    ['#pbVol', '#npVol'].forEach((sel) => {
+      const el = $(sel);
+      if (el && document.activeElement !== el) { el.value = String(Math.round(v * 100)); el.style.setProperty('--p', `${v * 100}%`); }
+    });
+    const icon = $('#pbVolBtn use');
+    if (icon) icon.setAttribute('href', v === 0 ? '#i-volume-off' : '#i-volume');
+  });
+  bus.on('rate', () => V.syncButtons());
+  bus.on('sleep', () => V.syncButtons());
+  bus.on('library', () => { if (['library', 'favourites', 'recent'].includes(state.route.name)) render(); });
+  bus.on('import', (p) => {
+    if (p.phase === 'read') toast(`Reading ${p.done} of ${p.total}`, 1200);
+    if (p.phase === 'scan' && p.found > 200) toast(`Found ${p.found} files…`, 1500);
+  });
+  bus.on('permission', (s) => { if (s === 'granted') toast('Library reconnected'); });
+}
+
+// ---------- demo ----------
+async function loadDemo() {
+  try {
+    const res = await fetch('./demo/demo.json', { cache: 'no-cache' });
+    const data = await res.json();
+    const files = [];
+    for (const item of data.tracks) {
+      const r = await fetch(`./demo/${item.file}`);
+      const blob = await r.blob();
+      files.push(new File([blob], item.file.split('/').pop(), { type: 'audio/mpeg' }));
+    }
+    await importFiles(files, { label: 'Demo library' });
+  } catch (err) {
+    console.warn('demo load failed', err);
+    toast('Demo library unavailable');
+  }
+}
+
+// ---------- boot ----------
+async function boot() {
+  await openDB();
+  await applyTheme();
+  await loadLibrary();
+  initPlayer({ resolve: (t) => resolveUrl(t) });
+  wire();
+  wirePlayer();
+  V.renderPlayerBar();
+
+  const params = new URLSearchParams(location.search);
+  if (params.get('demo') === '1' && !lib.tracks.length) await loadDemo();
+  if (params.get('screen') === 'nowplaying') {
+    // used for screenshots and deep links
+    setTimeout(() => openNP(), 300);
+  }
+
+  await render();
+  await restoreQueue(lib.byId);
+  V.renderPlayerBar();
+
+  // Re-ask for folder access on the first gesture: a stored handle needs one
+  // user activation to come back to life after a reload.
+  const perm = await permissionState();
+  if (perm === 'prompt') {
+    const once = async () => {
+      const ok = await requestAccess();
+      if (ok) await render();
+    };
+    document.addEventListener('pointerdown', once, { once: true });
+  }
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('sw', e));
+  }
+
+  window.__venx = { lib, player, V, setQueue, render };
+}
+
+boot();

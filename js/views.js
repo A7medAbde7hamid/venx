@@ -1,0 +1,698 @@
+// Venx — views. Plain render functions that build markup; interaction is
+// delegated in main.js so a re-render never leaves stale listeners behind.
+import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists } from './library.js';
+import { player, setQueue } from './player.js';
+import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt } from './ui.js';
+import { getSettings, setSettings } from './db.js';
+import { native } from './native.js';
+
+export const viewState = {
+  route: { name: 'library' },
+  list: [],          // the list currently shown, used as the play queue
+  context: 'Library',
+  query: '',
+  vlist: null,
+};
+
+// ---------- small builders ----------
+function artBox(artId, cls = 'track-art', icon = 'i-note') {
+  const url = artUrl(artId);
+  return `<span class="${cls}">${artId
+    ? `<img data-art="${esc(artId)}" alt="" loading="lazy" decoding="async" ${url ? `src="${url}"` : 'style="opacity:0"'}>`
+    : `<svg class="ico"><use href="#${icon}"/></svg>`}</span>`;
+}
+
+function trackRow(t, i, { showArt = true, sub = null } = {}) {
+  const playing = player.current?.id === t.id;
+  const s = sub ?? [t.artist, t.album].filter(Boolean).join(' · ');
+  return `<div class="track ${playing ? 'is-playing' : ''}" data-track-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.title)} by ${esc(t.artist)}">
+    <span class="idx">${i + 1}</span>
+    <span class="eq"><i></i><i></i><i></i></span>
+    ${showArt ? artBox(t.artId) : ''}
+    <span class="track-meta">
+      <span class="track-name" dir="auto">${esc(t.title)}</span>
+      <span class="track-sub" dir="auto">${esc(s)}</span>
+    </span>
+    <span class="track-end">
+      <span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
+      <button class="track-more" data-act="track-menu" data-id="${esc(t.id)}" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>
+    </span>
+  </div>`;
+}
+
+function albumCard(a) {
+  return `<button class="card" data-album-key="${esc(a.key)}">
+    <span class="card-art">${a.artId
+      ? `<img data-art="${esc(a.artId)}" alt="" loading="lazy" decoding="async" ${artUrl(a.artId) ? `src="${artUrl(a.artId)}"` : 'style="opacity:0"'}>`
+      : `<svg class="ico"><use href="#i-disc"/></svg>`}</span>
+    <span class="card-title" dir="auto">${esc(a.album)}</span>
+    <span class="card-sub" dir="auto">${esc(a.artist)}</span>
+  </button>`;
+}
+
+function artistCard(a) {
+  return `<button class="card round" data-artist-key="${esc(a.key)}">
+    <span class="card-art">${a.artId
+      ? `<img data-art="${esc(a.artId)}" alt="" loading="lazy" decoding="async" ${artUrl(a.artId) ? `src="${artUrl(a.artId)}"` : 'style="opacity:0"'}>`
+      : `<svg class="ico"><use href="#i-person"/></svg>`}</span>
+    <span class="card-title" dir="auto">${esc(a.artist)}</span>
+    <span class="card-sub">${fmtCount(a.tracks.length, 'track')}</span>
+  </button>`;
+}
+
+// ---------- virtual list ----------
+export class VirtualList {
+  constructor(mount, { rowH = 61, render, overscan = 8 } = {}) {
+    this.mount = mount;
+    this.rowH = rowH;
+    this.render = render;
+    this.overscan = overscan;
+    this.items = [];
+    this.start = -1;
+    this.end = -1;
+    this.onScroll = () => {
+      if (this._raf) return;
+      this._raf = requestAnimationFrame(() => { this._raf = null; this.draw(); });
+    };
+    window.addEventListener('scroll', this.onScroll, { passive: true });
+    window.addEventListener('resize', this.onScroll, { passive: true });
+  }
+  set(items) {
+    this.items = items;
+    this.start = -1;
+    this.draw(true);
+  }
+  destroy() {
+    window.removeEventListener('scroll', this.onScroll);
+    window.removeEventListener('resize', this.onScroll);
+  }
+  draw(force = false) {
+    const { mount } = this;
+    if (!mount || !document.body.contains(mount)) return;
+    const top = mount.getBoundingClientRect().top + window.scrollY;
+    const viewH = window.innerHeight;
+    const rel = window.scrollY - top;
+    const per = Math.ceil(viewH / this.rowH);
+    const start = Math.max(0, Math.floor(rel / this.rowH) - this.overscan);
+    const end = Math.min(this.items.length, start + per + this.overscan * 2);
+    if (!force && start === this.start && end === this.end) return;
+    this.start = start; this.end = end;
+    const slice = this.items.slice(start, end);
+    mount.innerHTML = `<div style="height:${start * this.rowH}px"></div>${slice.map((t, i) => this.render(t, start + i)).join('')}`;
+    hydrateArt(mount);
+  }
+}
+
+// ---------- library ----------
+export async function renderLibrary() {
+  const s = await getSettings();
+  const st = stats();
+  const view = $('#view');
+  const recent = recentlyPlayed(10);
+
+  if (!lib.tracks.length) { view.innerHTML = onboarding(); return; }
+
+  const tabs = [['songs', 'Songs'], ['albums', 'Albums'], ['artists', 'Artists'], ['folders', 'Folders']];
+  const head = `
+    ${recent.length ? `<section class="section" style="margin-top:14px">
+      <div class="section-head"><h2 class="section-title">Recently played</h2>
+        <button class="section-link" data-nav="recent">See all</button></div>
+      <div class="scroller">${recent.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="recent">
+        <span class="card-art">${t.artId ? `<img data-art="${esc(t.artId)}" alt="" ${artUrl(t.artId) ? `src="${artUrl(t.artId)}"` : 'style="opacity:0"'}>` : `<svg class="ico"><use href="#i-note"/></svg>`}</span>
+        <span class="card-title" dir="auto">${esc(t.title)}</span>
+        <span class="card-sub" dir="auto">${esc(t.artist)}</span>
+      </button>`).join('')}</div>
+    </section>` : ''}
+    <div class="segmented" role="tablist">
+      ${tabs.map(([k, label]) => `<button role="tab" data-seg="${k}" class="${s.view === k ? 'is-on' : ''}">${label}</button>`).join('')}
+    </div>
+    <div class="lib-stats"><b>${st.tracks.toLocaleString()}</b> tracks <span style="opacity:.4">·</span>
+      <b>${st.albums.toLocaleString()}</b> albums <span style="opacity:.4">·</span> ${fmtTime(st.seconds)} of music</div>
+  `;
+
+  if (s.view === 'albums') {
+    const list = albums();
+    view.innerHTML = `${head}<div class="grid-albums stagger">${list.map((a, i) => `<div style="--i:${Math.min(i, 10)}">${albumCard(a)}</div>`).join('')}</div>`;
+    hydrateArt(view);
+    return;
+  }
+  if (s.view === 'artists') {
+    const list = artists();
+    view.innerHTML = `${head}<div class="grid-albums stagger">${list.map((a, i) => `<div style="--i:${Math.min(i, 10)}">${artistCard(a)}</div>`).join('')}</div>`;
+    hydrateArt(view);
+    return;
+  }
+  if (s.view === 'folders') {
+    const list = folders();
+    view.innerHTML = `${head}<div class="tracks stagger">${list.map((f, i) => `<div class="track" data-folder-key="${esc(f.key)}" role="button" tabindex="0" style="--i:${Math.min(i, 10)}">
+      <span class="idx"></span>
+      <span class="track-art"><svg class="ico"><use href="#i-folder-plus"/></svg></span>
+      <span class="track-meta"><span class="track-name">${esc(f.folder)}</span>
+        <span class="track-sub">${fmtCount(f.tracks.length, 'track')}</span></span>
+      <span class="track-end"><svg class="ico" style="width:16px;height:16px;opacity:.5"><use href="#i-chevron-right"/></svg></span>
+    </div>`).join('')}</div>`;
+    hydrateArt(view);
+    return;
+  }
+
+  const list = sortedTracks(lib.tracks, s.sort, s.sortDir);
+  viewState.list = list;
+  viewState.context = 'Library';
+  view.innerHTML = `${head}<div class="tracks" id="trackList"></div>`;
+  hydrateArt(view);
+  const mount = $('#trackList');
+  if (viewState.vlist) viewState.vlist.destroy();
+  viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
+  viewState.vlist.set(list);
+}
+
+function onboarding() {
+  return `<div class="onboard">
+    <div class="onboard-kicker">Venx</div>
+    <h2>Bring your<br><em>whole</em> library.</h2>
+    <p class="lede">Venx plays the music you already own, straight from your folders. Nothing is uploaded, nothing is copied, nothing is converted.</p>
+    <div class="onboard-actions">
+      <button class="btn btn-primary" data-act="import-folder"><svg class="ico"><use href="#i-folder-plus"/></svg>Choose a folder</button>
+      <button class="btn btn-ghost" data-act="import-files"><svg class="ico"><use href="#i-upload"/></svg>Pick files instead</button>
+    </div>
+    <div class="onboard-facts">
+      <div class="fact"><svg class="ico"><use href="#i-lock"/></svg><div><b>Stays on this device</b><span>Your library is read from disk and indexed locally. Nothing is sent anywhere.</span></div></div>
+      <div class="fact"><svg class="ico"><use href="#i-spark"/></svg><div><b>Built for a big library</b><span>Thousands of tracks stay quick: the list is virtualised and artwork is cached.</span></div></div>
+      <div class="fact"><svg class="ico"><use href="#i-note"/></svg><div><b>No account, no ads</b><span>No sign in, no tracking, no recommendation feed.</span></div></div>
+    </div>
+    <div class="onboard-foot"><svg class="ico"><use href="#i-lock"/></svg><span>On desktop and Android Chrome you can point Venx at a folder once and it stays connected.</span></div>
+  </div>`;
+}
+
+// ---------- simple lists ----------
+export function renderRecent() {
+  const list = recentlyPlayed(200);
+  viewState.list = list;
+  viewState.context = 'Recently played';
+  renderListPage('Recently played', list, { empty: 'Nothing played yet. Start something.', kicker: 'History' });
+}
+
+export function renderFavourites() {
+  const list = favourites();
+  viewState.list = list;
+  viewState.context = 'Favourites';
+  renderListPage('Favourites', list, { empty: 'Tap the heart on a track to keep it here.', kicker: 'Your picks' });
+}
+
+function renderListPage(title, list, { empty, kicker } = {}) {
+  const view = $('#view');
+  if (!list.length) {
+    view.innerHTML = `<div class="empty"><svg class="ico"><use href="#i-heart"/></svg><h3>${esc(title)}</h3><p>${esc(empty || '')}</p></div>`;
+    return;
+  }
+  view.innerHTML = `
+    <div class="lib-stats" style="margin-top:6px">${esc(kicker || '')} <span style="opacity:.4">·</span> ${fmtCount(list.length, 'track')} <span style="opacity:.4">·</span> ${fmtTime(list.reduce((n, t) => n + (t.duration || 0), 0))}</div>
+    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+      <button class="btn btn-ghost" style="height:44px;padding:0 18px;flex:none" data-act="shuffle-list"><svg class="ico"><use href="#i-shuffle"/></svg>Shuffle</button></div>
+    <div class="tracks" id="trackList"></div>`;
+  const mount = $('#trackList');
+  if (viewState.vlist) viewState.vlist.destroy();
+  viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
+  viewState.vlist.set(list);
+}
+
+// ---------- search ----------
+export function renderSearch() {
+  const view = $('#view');
+  view.innerHTML = `
+    <div class="search-field">
+      <svg class="ico"><use href="#i-search"/></svg>
+      <input id="searchInput" type="search" placeholder="Songs, artists, albums" autocomplete="off" spellcheck="false" value="${esc(viewState.query)}">
+    </div>
+    <div id="searchResults"></div>`;
+  const input = $('#searchInput');
+  input.addEventListener('input', () => {
+    viewState.query = input.value;
+    drawSearchResults();
+  });
+  if (window.matchMedia('(min-width:920px)').matches) input.focus();
+  drawSearchResults();
+}
+
+function drawSearchResults() {
+  const host = $('#searchResults');
+  if (!host) return;
+  const q = viewState.query.trim();
+  if (!q) {
+    const recent = recentlyPlayed(8);
+    host.innerHTML = `
+      <div class="section"><div class="section-head"><h2 class="section-title">Search your library</h2></div>
+      <p style="color:var(--muted);font-size:13px;line-height:1.6">Everything is matched on this device, as you type. Titles, artists, albums, folders.</p></div>
+      ${recent.length ? `<div class="section"><div class="section-head"><h2 class="section-title">Recently played</h2></div>
+        <div class="scroller">${recent.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="recent">
+          <span class="card-art">${t.artId ? `<img data-art="${esc(t.artId)}" alt="" ${artUrl(t.artId) ? `src="${artUrl(t.artId)}"` : 'style="opacity:0"'}>` : `<svg class="ico"><use href="#i-note"/></svg>`}</span>
+          <span class="card-title" dir="auto">${esc(t.title)}</span><span class="card-sub" dir="auto">${esc(t.artist)}</span></button>`).join('')}</div></div>` : ''}`;
+    hydrateArt(host);
+    return;
+  }
+  const results = search(q, 80);
+  viewState.list = results;
+  viewState.context = 'Search';
+  if (!results.length) {
+    host.innerHTML = `<div class="empty"><svg class="ico"><use href="#i-search"/></svg><h3>No matches</h3><p>Nothing in your library matches “${esc(q)}”.</p></div>`;
+    return;
+  }
+  host.innerHTML = `<div class="lib-stats" style="margin-top:16px">${fmtCount(results.length, 'result')}</div><div class="tracks" id="trackList"></div>`;
+  const mount = $('#trackList');
+  if (viewState.vlist) viewState.vlist.destroy();
+  viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
+  viewState.vlist.set(results);
+}
+
+// ---------- album / artist / folder / playlist ----------
+export function renderAlbum(key) {
+  const a = albums().find((x) => x.key === key);
+  const view = $('#view');
+  if (!a) { view.innerHTML = `<div class="empty"><h3>Album not found</h3></div>`; return; }
+  viewState.list = a.tracks;
+  viewState.context = a.album;
+  view.innerHTML = `<div class="hero">
+    <div class="hero-art">${a.artId ? `<img data-art="${esc(a.artId)}" alt="">` : `<svg class="ico"><use href="#i-disc"/></svg>`}</div>
+    <div>
+      <h2 dir="auto">${esc(a.album)}</h2>
+      <div class="hero-meta">${esc(a.artist)}<span style="opacity:.4">·</span>${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(a.duration)}</div>
+      <div class="hero-actions">
+        <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="iconbtn" data-act="shuffle-list" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
+        <button class="iconbtn" data-act="album-menu" aria-label="More"><svg class="ico"><use href="#i-more"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div class="tracks" id="trackList" style="margin-top:22px"></div>`;
+  hydrateArt(view);
+  const mount = $('#trackList');
+  if (viewState.vlist) viewState.vlist.destroy();
+  viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i, { showArt: false }) });
+  viewState.vlist.set(a.tracks);
+}
+
+export function renderArtist(key) {
+  const a = artists().find((x) => x.key === key);
+  const view = $('#view');
+  if (!a) { view.innerHTML = `<div class="empty"><h3>Artist not found</h3></div>`; return; }
+  viewState.list = sortedTracks(a.tracks, 'album', 'asc');
+  viewState.context = a.artist;
+  const albs = albums().filter((al) => a.tracks.some((t) => t.albumKey === al.key));
+  view.innerHTML = `<div class="hero">
+    <div class="hero-art" style="border-radius:50%">${a.artId ? `<img data-art="${esc(a.artId)}" alt="">` : `<svg class="ico"><use href="#i-person"/></svg>`}</div>
+    <div>
+      <h2 dir="auto">${esc(a.artist)}</h2>
+      <div class="hero-meta">${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtCount(albs.length, 'album')}</div>
+      <div class="hero-actions">
+        <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="iconbtn" data-act="shuffle-list" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <section class="section"><div class="section-head"><h2 class="section-title">Albums</h2></div>
+    <div class="scroller">${albs.map(albumCard).join('')}</div></section>
+  <section class="section"><div class="section-head"><h2 class="section-title">All tracks</h2></div>
+    <div class="tracks" id="trackList"></div></section>`;
+  hydrateArt(view);
+  const mount = $('#trackList');
+  if (viewState.vlist) viewState.vlist.destroy();
+  viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
+  viewState.vlist.set(viewState.list);
+}
+
+export function renderFolder(key) {
+  const f = folders().find((x) => x.key === key);
+  const view = $('#view');
+  if (!f) { view.innerHTML = `<div class="empty"><h3>Folder not found</h3></div>`; return; }
+  const list = sortedTracks(f.tracks, 'title', 'asc');
+  viewState.list = list;
+  viewState.context = f.folder;
+  view.innerHTML = `<div class="lib-stats" style="margin-top:6px">${esc(f.folder)} <span style="opacity:.4">·</span> ${fmtCount(list.length, 'track')}</div>
+    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button></div>
+    <div class="tracks" id="trackList"></div>`;
+  const mount = $('#trackList');
+  if (viewState.vlist) viewState.vlist.destroy();
+  viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
+  viewState.vlist.set(list);
+}
+
+export async function renderPlaylist(id) {
+  const pls = await listPlaylists();
+  const p = pls.find((x) => x.id === id);
+  const view = $('#view');
+  if (!p) { view.innerHTML = `<div class="empty"><h3>Playlist not found</h3></div>`; return; }
+  const list = p.trackIds.map((tid) => lib.byId.get(tid)).filter(Boolean);
+  viewState.list = list;
+  viewState.context = p.name;
+  view.innerHTML = `<div class="hero"><div>
+      <h2 style="font-size:40px">${esc(p.name)}</h2>
+      <div class="hero-meta">${fmtCount(list.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(list.reduce((n, t) => n + (t.duration || 0), 0))}</div>
+      <div class="hero-actions">
+        <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="iconbtn" data-act="playlist-menu" data-id="${esc(p.id)}" aria-label="More"><svg class="ico"><use href="#i-more"/></svg></button>
+      </div></div></div>
+    <div class="tracks" id="trackList"></div>`;
+  const mount = $('#trackList');
+  if (viewState.vlist) viewState.vlist.destroy();
+  viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
+  viewState.vlist.set(list);
+}
+
+// ---------- settings ----------
+export async function renderSettings() {
+  const s = await getSettings();
+  const st = stats();
+  const pls = await listPlaylists();
+  const view = $('#view');
+  const themes = [['dark', 'Dark', '#0b0b10', '#f4f1ea'], ['light', 'Light', '#f2eee5', '#16140f'], ['system', 'Auto', '#2a2a31', '#dcd8cf']];
+  view.innerHTML = `
+    <div class="set-group"><h3>Appearance</h3>
+      <div class="set-card">
+        <div class="theme-grid">
+          ${themes.map(([k, label, bg, fg]) => `<button class="theme-tile ${s.theme === k ? 'is-on' : ''}" data-theme-set="${k}">
+            <span class="theme-swatch" style="background:${bg}"><i style="background:${fg};width:70%"></i><i style="background:${fg};width:45%"></i><i style="background:rgb(206 158 96);width:30%"></i></span>
+            <span class="theme-name">${label}</span></button>`).join('')}
+        </div>
+        <button class="set-row" data-act="toggle-accent">
+          <svg class="ico"><use href="#i-palette"/></svg>
+          <span class="set-row-text"><b>Colour from artwork</b><span>The accent and glow follow the cover of what's playing</span></span>
+          <span class="switch ${s.accentFromArt ? 'is-on' : ''}"></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="set-group"><h3>Library</h3>
+      <div class="set-card">
+        <div class="set-row"><svg class="ico"><use href="#i-note"/></svg>
+          <span class="set-row-text"><b>${st.tracks.toLocaleString()} tracks</b><span>${st.albums.toLocaleString()} albums · ${fmtTime(st.seconds)} · ${st.art.toLocaleString()} with artwork</span></span></div>
+        ${lib.sources.map((src) => `<button class="set-row" data-act="forget-source" data-id="${esc(src.id)}">
+          <svg class="ico"><use href="#i-folder-plus"/></svg>
+          <span class="set-row-text"><b>${esc(src.name)}</b><span>${src.kind === 'native' ? 'Android media library' : src.kind === 'dir' ? 'Connected folder' : 'Picked files'}</span></span>
+          <span class="val">Remove</span></button>`).join('')}
+        <button class="set-row" data-act="import-folder"><svg class="ico"><use href="#i-folder-plus"/></svg>
+          <span class="set-row-text"><b>Add a folder</b><span>Point Venx at another folder</span></span></button>
+        <button class="set-row" data-act="import-files"><svg class="ico"><use href="#i-upload"/></svg>
+          <span class="set-row-text"><b>Pick files</b><span>Choose individual files from anywhere</span></span></button>
+        ${native.available() ? `<button class="set-row" data-act="import-native"><svg class="ico"><use href="#i-phone"/></svg>
+          <span class="set-row-text"><b>Scan this device</b><span>Read Android's media library</span></span></button>` : ''}
+      </div>
+    </div>
+
+    <div class="set-group"><h3>Playback</h3>
+      <div class="set-card">
+        <button class="set-row" data-act="speed-sheet"><svg class="ico"><use href="#i-speed"/></svg>
+          <span class="set-row-text"><b>Playback speed</b><span>Applies to everything you play</span></span>
+          <span class="val">${player.rate}×</span></button>
+        <button class="set-row" data-act="sleep-sheet"><svg class="ico"><use href="#i-moon"/></svg>
+          <span class="set-row-text"><b>Sleep timer</b><span>Stop after a set time or at the end of a track</span></span>
+          <span class="val">${player.sleep ? 'On' : 'Off'}</span></button>
+      </div>
+    </div>
+
+    <div class="set-group"><h3>About</h3>
+      <div class="set-card">
+        <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
+          <span class="set-row-text"><b>Venx 0.1</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+        <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
+          <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
+        ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
+          <span class="set-row-text"><b>${fmtCount(pls.length, 'playlist')}</b><span>${esc(pls.map((p) => p.name).slice(0, 4).join(', '))}</span></span></div>` : ''}
+        <button class="set-row" data-act="clear-library"><svg class="ico"><use href="#i-trash"/></svg>
+          <span class="set-row-text"><b style="color:#e0674f">Clear library</b><span>Forget the index. Your files are untouched.</span></span></button>
+      </div>
+    </div>
+    <div style="height:20px"></div>`;
+}
+
+// ---------- player bar + now playing ----------
+export function renderPlayerBar() {
+  const bar = $('#playerbar');
+  const t = player.current;
+  if (!t) { bar.hidden = true; return; }
+  bar.hidden = false;
+  $('#pbTitle').textContent = t.title;
+  $('#pbArtist').textContent = [t.artist, t.album].filter(Boolean).join(' · ');
+  const art = $('#pbArt');
+  if (t.artId) {
+    ensureArt(t.artId).then((url) => {
+      if (url && player.current?.id === t.id) art.innerHTML = `<img src="${url}" alt="">`;
+    });
+  } else art.innerHTML = `<svg class="ico"><use href="#i-note"/></svg>`;
+  syncButtons();
+}
+
+export function syncButtons() {
+  const playing = player.playing;
+  const setIcon = (btn, id) => { const u = btn?.querySelector('use'); if (u) u.setAttribute('href', `#${id}`); };
+  setIcon($('#pbPlay'), playing ? 'i-pause' : 'i-play');
+  setIcon($('#npPlay'), playing ? 'i-pause' : 'i-play');
+  $('#pbPlay')?.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  $('#npPlay')?.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+
+  $('#pbShuffle')?.classList.toggle('is-on', player.shuffle);
+  $('#npShuffle')?.classList.toggle('is-on', player.shuffle);
+  $('#pbRepeat')?.classList.toggle('is-on', player.repeat !== 'off');
+  $('#npRepeat')?.classList.toggle('is-on', player.repeat !== 'off');
+  setIcon($('#pbRepeat'), player.repeat === 'one' ? 'i-repeat-one' : 'i-repeat');
+  setIcon($('#npRepeat'), player.repeat === 'one' ? 'i-repeat-one' : 'i-repeat');
+
+  const fav = !!player.current?.fav;
+  $('#pbLike')?.classList.toggle('is-on', fav);
+  $('#npLike')?.classList.toggle('is-on', fav);
+  const use = $('#pbLike use'); if (use) use.setAttribute('href', fav ? '#i-heart-fill' : '#i-heart');
+  const use2 = $('#npLike use'); if (use2) use2.setAttribute('href', fav ? '#i-heart-fill' : '#i-heart');
+
+  $('#npSpeedLabel').innerHTML = `${player.rate}&times;`;
+  const sl = player.sleep;
+  $('#npSleepLabel').textContent = sl ? (sl.mode === 'track' ? 'End of track' : sleepCountdown()) : 'Sleep';
+  $('#npSleepBtn').classList.toggle('is-on', !!sl);
+}
+
+function sleepCountdown() {
+  if (!player.sleep || player.sleep.mode !== 'time') return 'Sleep';
+  const left = Math.max(0, Math.round((player.sleep.endsAt - Date.now()) / 1000));
+  return fmtTime(left);
+}
+
+export async function updateNowPlaying(track) {
+  const np = $('#np');
+  if (!track) return;
+  $('#npTitle').textContent = track.title;
+  $('#npArtist').textContent = track.artist;
+  $('#npAlbum').textContent = [track.album, track.year].filter(Boolean).join(' · ');
+  $('#npContext').textContent = player.context ? `Playing from ${player.context}` : 'Playing from library';
+  const artEl = $('#npArt');
+  if (track.artId) {
+    const url = await ensureArt(track.artId);
+    if (url) {
+      artEl.innerHTML = `<img src="${url}" alt="">`;
+      $('#npBg').style.backgroundImage = `url("${url}")`;
+      np.classList.add('has-art');
+    }
+  } else {
+    artEl.innerHTML = `<svg class="ico"><use href="#i-note"/></svg>`;
+    $('#npBg').style.backgroundImage = '';
+    np.classList.remove('has-art');
+  }
+  renderPlayerBar();
+  syncButtons();
+}
+
+export function updateTimes(t, d) {
+  const pct = d ? (t / d) * 100 : 0;
+  const seek = $('#npSeek');
+  if (seek && !seek.dataset.dragging) { seek.value = String(Math.round(pct * 10)); seek.style.setProperty('--p', `${pct}%`); }
+  const pbSeek = $('#pbSeek');
+  if (pbSeek && !pbSeek.dataset.dragging) { pbSeek.value = String(Math.round(pct * 10)); pbSeek.style.setProperty('--p', `${pct}%`); }
+  $('#npCur').textContent = fmtTime(t);
+  $('#npDur').textContent = fmtTime(d);
+  $('#pbCur').textContent = fmtTime(t);
+  $('#pbDur').textContent = fmtTime(d);
+  const prog = $('#pbProgress i');
+  if (prog) prog.style.width = `${pct}%`;
+  if (player.sleep) $('#npSleepLabel').textContent = player.sleep.mode === 'track' ? 'End of track' : sleepCountdown();
+}
+
+// ---------- sheets ----------
+export function openTrackMenu(track) {
+  const inFav = track.fav;
+  openSheet({
+    title: track.title,
+    body: `
+      <button class="opt" data-sheet-act="fav"><svg class="ico"><use href="#${inFav ? 'i-heart-fill' : 'i-heart'}"/></svg>${inFav ? 'Remove from favourites' : 'Add to favourites'}</button>
+      <button class="opt" data-sheet-act="queue-next"><svg class="ico"><use href="#i-queue"/></svg>Play next</button>
+      <button class="opt" data-sheet-act="add-playlist"><svg class="ico"><use href="#i-plus"/></svg>Add to playlist</button>
+      <button class="opt" data-sheet-act="go-album"><svg class="ico"><use href="#i-disc"/></svg>Go to album</button>
+      <button class="opt" data-sheet-act="go-artist"><svg class="ico"><use href="#i-person"/></svg>Go to artist</button>
+      <button class="opt" data-sheet-act="remove" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Remove from library</button>`,
+    onMount: (body) => {
+      body.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-sheet-act]');
+        if (!btn) return;
+        const act = btn.dataset.sheetAct;
+        closeSheet();
+        if (act === 'fav') { const { toggleFavourite } = await import('./library.js'); await toggleFavourite(track.id); renderPlayerBar(); syncButtons(); }
+        if (act === 'queue-next') { player.queue.splice(player.index + 1, 0, track); toast('Playing next'); }
+        if (act === 'add-playlist') openAddToPlaylist([track.id]);
+        if (act === 'go-album') location.hash = `#/album/${encodeURIComponent(track.albumKey)}`;
+        if (act === 'go-artist') location.hash = `#/artist/${encodeURIComponent(track.artistKey)}`;
+        if (act === 'remove') { const { removeTrack } = await import('./library.js'); await removeTrack(track.id); toast('Removed from library'); }
+      });
+    },
+  });
+}
+
+export async function openAddToPlaylist(trackIds) {
+  const pls = await listPlaylists();
+  openSheet({
+    title: 'Add to playlist',
+    body: `${pls.map((p) => `<button class="opt" data-pl="${esc(p.id)}"><svg class="ico"><use href="#i-queue"/></svg>${esc(p.name)}<span class="val" style="margin-left:auto;color:var(--muted);font-size:12px">${p.trackIds.length}</span></button>`).join('')}
+      <button class="opt" data-pl="__new"><svg class="ico"><use href="#i-plus"/></svg>New playlist</button>`,
+    onMount: (body) => {
+      body.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-pl]');
+        if (!btn) return;
+        const { addToPlaylist, createPlaylist } = await import('./library.js');
+        if (btn.dataset.pl === '__new') {
+          const name = prompt('Playlist name');
+          if (!name) return;
+          const p = await createPlaylist(name.trim());
+          await addToPlaylist(p.id, trackIds);
+          toast(`Added to ${p.name}`);
+        } else {
+          await addToPlaylist(btn.dataset.pl, trackIds);
+          toast('Added to playlist');
+        }
+        closeSheet();
+      });
+    },
+  });
+}
+
+export function openQueue() {
+  const rows = player.queue.map((t, i) => `<button class="queue-row ${i === player.index ? 'is-cur' : ''}" data-qi="${i}">
+    <span class="qn">${i + 1}</span>
+    ${t.artId ? `<img data-art="${esc(t.artId)}" alt="">` : `<span class="qa"></span>`}
+    <span class="track-meta"><span class="track-name" dir="auto">${esc(t.title)}</span><span class="track-sub">${esc(t.artist)}</span></span>
+    <span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
+  </button>`).join('');
+  openSheet({
+    title: `Queue · ${player.queue.length} ${player.queue.length === 1 ? 'track' : 'tracks'}`,
+    body: rows || `<div class="empty"><p>Nothing queued.</p></div>`,
+    onMount: (body) => {
+      hydrateArt(body);
+      body.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-qi]');
+        if (!btn) return;
+        const i = Number(btn.dataset.qi);
+        import('./player.js').then(({ playIndex }) => { playIndex(i); closeSheet(); });
+      });
+    },
+  });
+}
+
+export function openSpeedSheet() {
+  const rates = [0.75, 1, 1.25, 1.5, 1.75, 2];
+  openSheet({
+    title: 'Playback speed',
+    body: rates.map((r) => `<button class="opt ${player.rate === r ? 'is-on' : ''}" data-rate="${r}">
+      <svg class="ico"><use href="#i-speed"/></svg>${r === 1 ? 'Normal (1×)' : `${r}×`}
+      <svg class="ico check" style="margin-left:auto"><use href="#i-check"/></svg></button>`).join(''),
+    onMount: (body) => {
+      body.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-rate]');
+        if (!btn) return;
+        import('./player.js').then(({ setRate }) => setRate(Number(btn.dataset.rate)));
+        closeSheet(); syncButtons();
+      });
+    },
+  });
+}
+
+export function openSleepSheet() {
+  const opts = [[15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '1 hour']];
+  openSheet({
+    title: 'Sleep timer',
+    body: `${opts.map(([m, label]) => `<button class="opt" data-sleep="${m}"><svg class="ico"><use href="#i-moon"/></svg>${label}</button>`).join('')}
+      <button class="opt" data-sleep="track"><svg class="ico"><use href="#i-note"/></svg>End of track</button>
+      ${player.sleep ? `<button class="opt" data-sleep="off" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-x"/></svg>Turn off timer</button>` : ''}`,
+    onMount: (body) => {
+      body.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-sleep]');
+        if (!btn) return;
+        const v = btn.dataset.sleep;
+        import('./player.js').then(({ setSleep, stopSleep }) => {
+          if (v === 'off') stopSleep(); else setSleep(v === 'track' ? 'track' : Number(v));
+        });
+        closeSheet(); syncButtons();
+      });
+    },
+  });
+}
+
+export function openSortSheet() {
+  const sorts = [['title', 'Title'], ['artist', 'Artist'], ['album', 'Album'], ['added', 'Date added'], ['duration', 'Duration']];
+  getSettings().then((s) => {
+    openSheet({
+      title: 'Sort songs',
+      body: sorts.map(([k, label]) => `<button class="opt ${s.sort === k ? 'is-on' : ''}" data-sort="${k}">
+        <svg class="ico"><use href="#i-sort"/></svg>${label}
+        <svg class="ico check" style="margin-left:auto"><use href="#i-check"/></svg></button>`).join('') +
+        `<button class="opt" data-sortdir="1"><svg class="ico"><use href="#i-sort"/></svg>${s.sortDir === 'asc' ? 'Descending' : 'Ascending'}</button>`,
+      onMount: (body) => {
+        body.addEventListener('click', async (e) => {
+          const sortBtn = e.target.closest('[data-sort]');
+          const dirBtn = e.target.closest('[data-sortdir]');
+          if (sortBtn) { await setSettings({ sort: sortBtn.dataset.sort }); }
+          else if (dirBtn) { const cur = await getSettings(); await setSettings({ sortDir: cur.sortDir === 'asc' ? 'desc' : 'asc' }); }
+          else return;
+          closeSheet();
+          renderLibrary();
+        });
+      },
+    });
+  });
+}
+
+export function openPlaylistMenu(p) {
+  openSheet({
+    title: p.name,
+    body: `<button class="opt" data-pm="rename"><svg class="ico"><use href="#i-settings"/></svg>Rename</button>
+      <button class="opt" data-pm="delete" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Delete playlist</button>`,
+    onMount: (body) => {
+      body.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-pm]');
+        if (!btn) return;
+        const { updatePlaylist, deletePlaylist } = await import('./library.js');
+        if (btn.dataset.pm === 'rename') {
+          const name = prompt('Playlist name', p.name);
+          if (name) { p.name = name.trim(); await updatePlaylist(p); renderPlaylist(p.id); }
+        } else {
+          await deletePlaylist(p.id);
+          location.hash = '#/library';
+        }
+        closeSheet();
+      });
+    },
+  });
+}
+
+export function openAlbumMenu(a) {
+  openSheet({
+    title: a.album,
+    body: `<button class="opt" data-am="queue"><svg class="ico"><use href="#i-queue"/></svg>Play next</button>
+      <button class="opt" data-am="shuffle"><svg class="ico"><use href="#i-shuffle"/></svg>Shuffle album</button>`,
+    onMount: (body) => {
+      body.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-am]');
+        if (!btn) return;
+        closeSheet();
+        if (btn.dataset.am === 'queue') { player.queue.splice(player.index + 1, 0, ...a.tracks); toast('Album queued'); }
+        else {
+          const shuffled = a.tracks.slice().sort(() => Math.random() - 0.5);
+          import('./player.js').then(({ setQueue, toggleShuffle }) => { if (!player.shuffle) toggleShuffle(); setQueue(shuffled, 0, a.album); });
+        }
+      });
+    },
+  });
+}
