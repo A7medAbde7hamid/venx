@@ -66,10 +66,14 @@ export const native = {
     }
   },
 
-  async getArtwork(albumId) {
+  async getArtwork(albumId, trackId) {
     if (!this.available()) return null;
     try {
-      const res = await plugin().getArtwork({ albumId: String(albumId) });
+      const args = {};
+      if (trackId != null) args.trackId = String(trackId);
+      if (albumId != null && albumId !== '') args.albumId = String(albumId);
+      if (!Object.keys(args).length) return null;
+      const res = await plugin().getArtwork(args);
       return res?.dataUrl || null;
     } catch { return null; }
   },

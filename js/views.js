@@ -577,9 +577,12 @@ export async function updateNowPlaying(track) {
   $('#npAlbum').textContent = [track.album, track.year].filter(Boolean).join(' · ');
   $('#npContext').textContent = player.context ? `Playing from ${player.context}` : 'Playing from library';
   const artEl = $('#npArt');
+  const titlesEl = document.querySelector('.np-titles');
   const url = track.artId ? await ensureArt(track.artId) : null;
-  // cross-fade the artwork instead of swapping it in a single frame
+  // decode the next cover before fading, so the swap never lands mid-load
+  if (url) await new Promise((res) => { const im = new Image(); im.onload = im.onerror = () => res(); im.src = url; });
   artEl.classList.add('is-swapping');
+  titlesEl?.classList.add('is-swapping');
   setTimeout(() => {
     if (url) {
       artEl.className = 'np-art';
@@ -589,8 +592,11 @@ export async function updateNowPlaying(track) {
       artEl.style.setProperty('--ph-h', phFor(`${track.album || ''}${track.artist || ''}`));
       artEl.innerHTML = `<span dir="auto">${esc(initialsFor(track))}</span>`;
     }
-    requestAnimationFrame(() => artEl.classList.remove('is-swapping'));
-  }, 150);
+    requestAnimationFrame(() => {
+      artEl.classList.remove('is-swapping');
+      titlesEl?.classList.remove('is-swapping');
+    });
+  }, 230);
   renderPlayerBar();
   syncButtons();
 }

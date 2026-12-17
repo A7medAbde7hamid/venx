@@ -285,3 +285,18 @@ body[data-scrolled="true"] .topbar{ background:var(--bg); }
   border-radius:14px 14px 0 0;
 }
 .pb-progress{ bottom:4px; left:16px; right:16px; height:2px; border-radius:2px; }
+
+/* ---------- motion: slower, softer, nothing snaps ---------- */
+:root{ --ease-soft:cubic-bezier(.33,0,.15,1); }
+.np{ transition:transform .52s var(--ease-soft); }
+.np-art{ transition:opacity .24s var(--ease-soft), transform .5s var(--ease-soft); }
+.np-art.is-swapping{ opacity:0; }
+.np-titles{ transition:opacity .24s var(--ease-soft), transform .34s var(--ease-soft); }
+.np-titles.is-swapping{ opacity:0; transform:translateY(5px); }
+.np-title, .np-artist, .np-album{ transition:color .3s var(--ease-soft); }
+.np-bg{ transition:opacity .7s var(--ease-soft), background-image .3s linear; }
+.sheet{ transition:transform .46s var(--ease-soft); }
+.view > *{ animation-duration:.48s; }
+.pb-art img{ transition:opacity .3s var(--ease-soft); }
+.playerbar{ transition:transform .34s var(--ease-soft), opacity .3s var(--ease-soft); }
+.card-art, .track-art, .hero-art{ transition:transform .4s var(--ease-soft); }

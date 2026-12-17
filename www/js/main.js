@@ -1,6 +1,6 @@
 // Venx — boot, routing and event wiring.
 import { openDB, getSettings, setSettings, db } from './db.js';
-import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, resolveUrl, toggleFavourite, recordPlay, requestAccess, permissionState, stats, listPlaylists, createPlaylist, clearLibrary, forgetSource } from './library.js';
+import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, backfillArt, resolveUrl, toggleFavourite, recordPlay, requestAccess, permissionState, stats, listPlaylists, createPlaylist, clearLibrary, forgetSource } from './library.js';
 import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFraction, seekTo, setVolume, toggleMute, setRate, setSleep, stopSleep, toggleShuffle, cycleRepeat, restoreQueue } from './player.js';
 import { $, $$, bus, toast, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
 import * as V from './views.js';
@@ -208,7 +208,7 @@ function importMenu() {
         const kind = b.dataset.im;
         if (kind === 'folder') pickFolder();
         if (kind === 'files') pickFiles();
-        if (kind === 'native') { await importNativeLibrary(); await render(); }
+        if (kind === 'native') { await importNativeLibrary(); await render(); backfillArt(); }
         if (kind === 'playlist') importPlaylistFile();
       });
     },
@@ -308,7 +308,15 @@ function wire() {
   $('#npClose').addEventListener('click', closeNP);
   $('#pbMain').addEventListener('click', openNP);
   $('#npQueueBtn').addEventListener('click', V.openQueue);
-  $('#npQueueChip').addEventListener('click', V.openQueue);
+  $('#npLyricsBtn').addEventListener('click', () => {
+    const np = $('#np');
+    const open = np.classList.toggle('show-lyrics');
+    $('#npLyricsBtn').classList.toggle('is-on', open);
+    if (open) {
+      refreshLyrics(player.current);
+      setTimeout(() => $('#npLyrics')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 120);
+    }
+  });
   $('#pbQueue').addEventListener('click', V.openQueue);
   $('#npPlay').addEventListener('click', toggle);
   $('#pbPlay').addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
@@ -517,11 +525,20 @@ async function handleAction(act, el) {
     }
     case 'diagnostics': {
       const d = await native.diagnostics();
+      const withCover = lib.tracks.filter((t) => t.artId).length;
+      const health = {
+        tracks: lib.tracks.length,
+        albums: new Set(lib.tracks.map((t) => t.albumKey)).size,
+        withCover,
+        withoutCover: lib.tracks.length - withCover,
+        sources: lib.sources.map((x) => `${x.kind}:${x.name}`),
+      };
       openSheet({
         title: 'Device check',
-        body: `<pre class="diag">${esc(JSON.stringify({ ...d, lastPlaybackError: player.lastError || null }, null, 2))}</pre>
+        body: `<pre class="diag">${esc(JSON.stringify({ ...d, library: health, lastPlaybackError: player.lastError || null }, null, 2))}</pre>
           <div style="padding:0 16px 14px;color:var(--muted);font-size:12px;line-height:1.5">
-          If a scan finds nothing, mediaRows tells us whether Android itself has indexed any audio.</div>`,
+          If a scan finds nothing, mediaRows tells us whether Android itself has indexed any audio.
+          withCover says how many of your files carry a cover we could read.</div>`,
       });
       break;
     }
@@ -601,6 +618,7 @@ async function loadDemo() {
 
 // ---------- boot ----------
 async function boot() {
+  document.documentElement.classList.toggle('native', native.available());
   await openDB();
   await applyTheme();
   await loadLibrary();
@@ -625,6 +643,8 @@ async function boot() {
   await render();
   await restoreQueue(lib.byId);
   V.renderPlayerBar();
+  // Fill in covers that were missing at import time, without blocking the UI.
+  if (native.available()) setTimeout(() => { backfillArt(); }, 1200);
 
   // Re-ask for folder access on the first gesture: a stored handle needs one
   // user activation to come back to life after a reload.

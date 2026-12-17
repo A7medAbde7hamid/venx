@@ -87,8 +87,8 @@ export function initPlayer({ resolve }) {
   }
 
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.setActionHandler('play', () => player.play());
-    navigator.mediaSession.setActionHandler('pause', () => player.pause());
+    navigator.mediaSession.setActionHandler('play', () => play());
+    navigator.mediaSession.setActionHandler('pause', () => pause());
     navigator.mediaSession.setActionHandler('nexttrack', () => player.next());
     navigator.mediaSession.setActionHandler('previoustrack', () => player.prev());
     navigator.mediaSession.setActionHandler('seekbackward', () => player.seekBy(-10));
@@ -241,7 +241,7 @@ export async function playTracks(tracks, track, context) {
   await setQueue(tracks, i < 0 ? 0 : i, context);
 }
 
-export function toggle() { player.playing ? player.pause() : player.play(); }
+export function toggle() { if (player.playing) pause(); else play(); }
 export function play() {
   if (isNative()) { native.play(); player.playing = true; syncPlayState(); return; }
   audio().play().catch(() => {});
