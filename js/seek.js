@@ -20,7 +20,8 @@ const state = { kind: 'ring', drag: false, peaks: [] };
 export const seekUI = {
   async mount() {
     const s = await getSettings();
-    state.kind = s.seek || 'ring';
+    const layout = document.getElementById('np')?.dataset.layout;
+    state.kind = (layout === 'console' && (s.seek || 'ring') === 'ring') ? 'bar' : (s.seek || 'ring');
     build();
   },
   set(t, d) {
@@ -139,10 +140,10 @@ function build() {
       svg.setAttribute('class', 'seek-ring');
       svg.setAttribute('viewBox', '0 0 288 288');
       svg.innerHTML = `
-        <circle cx="144" cy="144" r="138" fill="none" stroke="var(--line-strong)" stroke-width="3"/>
-        <circle id="seekRingProgress" cx="144" cy="144" r="138" fill="none" stroke="rgb(var(--a1))" stroke-width="3"
-          stroke-linecap="round" transform="rotate(-90 144 144)"/>
-        <circle id="seekRingKnob" data-r="138" cx="144" cy="144" r="7" fill="var(--text)"/>`;
+        <circle cx="140" cy="140" r="140" fill="none" stroke="var(--line-strong)" stroke-width="3"/>
+        <circle id="seekRingProgress" cx="140" cy="140" r="140" fill="none" stroke="rgb(var(--a1))" stroke-width="3"
+          stroke-linecap="round" transform="rotate(-90 140 140)"/>
+        <circle id="seekRingKnob" data-r="140" cx="140" cy="140" r="7" fill="var(--text)"/>`;
       wrap.appendChild(svg);
       wireRing(svg);
     }
@@ -239,7 +240,7 @@ function wireVertical(el) {
 }
 
 function wireRing(svg, small = false) {
-  const cx = small ? 50 : 144, cy = small ? 50 : 144, size = small ? 100 : 288;
+  const cx = small ? 50 : 140, cy = small ? 50 : 140, size = small ? 100 : 280;
   const angleTo = (e) => {
     const r = svg.getBoundingClientRect();
     const x = ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) / r.width * size;

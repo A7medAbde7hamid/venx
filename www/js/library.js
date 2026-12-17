@@ -1,0 +1,559 @@
+// Venx — library: importing, storing, resolving files and querying.
+// Files stay where they are. We keep a handle to the folder (File System
+// Access API) or the Android media id, never a copy of the audio.
+import { db, getSettings, setSettings } from './db.js';
+import { parseTags, shrinkArt, isAudioName, extOf } from './tags.js';
+import { bus, hash, toast } from './ui.js';
+import { native } from './native.js';
+
+export const lib = {
+  tracks: [],
+  byId: new Map(),
+  sources: [],
+  loaded: false,
+  needsReconnect: false,
+};
+
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+const sessionFiles = new Map();      // trackId -> File (this session only)
+const dirHandles = new Map();        // "sourceId:path" -> dir handle
+let fileHandles = new Map();         // relPath -> FileSystemFileHandle for 'files' sources
+const fpIndex = new Map();           // fingerprint -> track id
+
+// ---------- load ----------
+export async function loadLibrary() {
+  const [tracks, sources] = await Promise.all([db.getAll('tracks'), db.getAll('sources')]);
+  lib.tracks = tracks;
+  lib.sources = sources;
+  lib.byId = new Map(tracks.map((t) => [t.id, t]));
+  fpIndex.clear();
+  for (const t of tracks) fpIndex.set(t.fp, t.id);
+  lib.loaded = true;
+  bus.emit('library', lib);
+  return lib;
+}
+
+function saveTracks(list) {
+  return db.bulkPut('tracks', list);
+}
+
+// ---------- fingerprint / ids ----------
+function fingerprint(file, relPath) {
+  return `${relPath}|${file.size}`;
+}
+
+// ---------- reading tag bytes ----------
+async function readTagBuffers(file) {
+  const headSize = Math.min(file.size, 160 * 1024);
+  const head = await file.slice(0, headSize).arrayBuffer();
+  let tail = null;
+  const ext = extOf(file.name);
+  if (['m4a', 'm4b', 'mp4', 'aac', 'alac'].includes(ext) && file.size > headSize) {
+    const tSize = Math.min(file.size, 320 * 1024);
+    tail = await file.slice(file.size - tSize).arrayBuffer();
+  }
+  return { head, tail };
+}
+
+// ---------- import: File System Access directory ----------
+export async function importDirectory(handle) {
+  const sourceId = `src_${hash(handle.name + Date.now())}`;
+  const source = { id: sourceId, kind: 'dir', name: handle.name, handle, added: Date.now() };
+  await db.put('sources', source);
+  lib.sources.push(source);
+  const found = [];
+  await walkDirectory(handle, '', found, 0);
+  await ingestEntries(found, { source, kind: 'dir' });
+  return found.length;
+}
+
+async function walkDirectory(dir, prefix, out, depth) {
+  if (depth > 9) return;
+  const entries = [];
+  for await (const entry of dir.values()) entries.push(entry);
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue;
+    if (entry.kind === 'directory') {
+      if (/^(android|\.|lost\+found|dcim|whatsapp)/i.test(entry.name) && depth === 0) continue;
+      await walkDirectory(entry, `${prefix}${entry.name}/`, out, depth + 1);
+    } else if (isAudioName(entry.name)) {
+      out.push({ entry, relPath: `${prefix}${entry.name}` });
+    }
+  }
+  bus.emit('import', { phase: 'scan', found: out.length });
+}
+
+// ---------- import: plain file picker / drag-drop ----------
+export async function importFiles(fileList, { label = 'Selected files' } = {}) {
+  const files = Array.from(fileList).filter((f) => isAudioName(f.name));
+  if (!files.length) { toast('No audio files in that selection'); return 0; }
+  const sourceId = `src_${hash(label + Date.now())}`;
+  const source = { id: sourceId, kind: 'input', name: label, added: Date.now() };
+  await db.put('sources', source);
+  lib.sources.push(source);
+  const entries = files.map((f) => ({ file: f, relPath: f.webkitRelativePath || f.name }));
+  await ingestEntries(entries, { source, kind: 'input' });
+  return files.length;
+}
+
+// ---------- shared ingest ----------
+async function ingestEntries(entries, { source, kind }) {
+  const total = entries.length;
+  let done = 0;
+  let added = 0;
+  let updated = 0;
+  const batch = [];
+
+  for (const item of entries) {
+    done++;
+    if (done % 3 === 0 || done === total) bus.emit('import', { phase: 'read', done, total, name: item.relPath });
+    try {
+      const file = item.file || (await item.entry.getFile());
+      const fp = fingerprint(file, item.relPath);
+      const existingId = fpIndex.get(fp);
+      if (existingId) {
+        const t = lib.byId.get(existingId);
+        if (t && (t.sourceId !== source.id || t.relPath !== item.relPath)) {
+          t.sourceId = source.id; t.relPath = item.relPath; t.src = kind;
+          batch.push(t); updated++;
+        }
+        if (kind === 'input') sessionFiles.set(existingId, file);
+        continue;
+      }
+      const { head, tail } = await readTagBuffers(file);
+      const tags = parseTags(head, tail, file.name);
+      const id = `t_${hash(fp + (tags.title || ''))}`;
+      let artId = null;
+      const pic = tags.pictures?.find((p) => p.type === 3) || tags.pictures?.[0];
+      if (pic) {
+        artId = `art_${hash(fp)}`;
+        const blob = await shrinkArt(pic);
+        await db.put('art', { id: artId, blob });
+      }
+      const folder = item.relPath.includes('/') ? item.relPath.slice(0, item.relPath.lastIndexOf('/')) : '';
+      const track = {
+        id, fp, name: file.name, relPath: item.relPath, folder,
+        title: tags.title, artist: tags.artist, album: tags.album,
+        albumArtist: tags.albumArtist || tags.artist,
+        genre: tags.genre, composer: tags.composer,
+        trackNo: tags.track, discNo: tags.disc, year: tags.year,
+        duration: 0, size: file.size, mtime: file.lastModified,
+        artId, sourceId: source.id, src: kind,
+        added: Date.now(), playedAt: 0, playCount: 0, fav: false,
+        hay: `${tags.title} ${tags.artist} ${tags.album} ${folder} ${tags.genre}`.toLowerCase(),
+      };
+      track.albumKey = `${track.albumArtist || track.artist}||${track.album || ''}`.toLowerCase();
+      track.artistKey = (track.artist || '').toLowerCase();
+      fpIndex.set(fp, id);
+      lib.byId.set(id, track);
+      lib.tracks.push(track);
+      if (kind === 'input') sessionFiles.set(id, file);
+      batch.push(track);
+      added++;
+      if (batch.length >= 40) { await saveTracks(batch.splice(0, batch.length)); }
+    } catch (err) {
+      console.warn('import failed for', item.relPath, err);
+    }
+  }
+  if (batch.length) await saveTracks(batch);
+  bus.emit('import', { phase: 'done', added, updated, total });
+  bus.emit('library', lib);
+  if (added || updated) toast(added ? `Added ${added} ${added === 1 ? 'track' : 'tracks'}` : `Refreshed ${updated} tracks`, 2600);
+  queueDurations();
+}
+
+// ---------- durations (lazy, background) ----------
+let durationRunning = false;
+async function queueDurations() {
+  if (durationRunning) return;
+  durationRunning = true;
+  const missing = lib.tracks.filter((t) => !t.duration);
+  const probe = new Audio();
+  probe.preload = 'metadata';
+  for (const t of missing.slice(0, 4000)) {
+    if (!document.hasFocus() && missing.length > 400) { await new Promise((r) => setTimeout(r, 120)); }
+    try {
+      const url = await resolveUrl(t, { forProbe: true });
+      if (!url) continue;
+      const d = await new Promise((res) => {
+        const timer = setTimeout(() => res(0), 4000);
+        probe.onloadedmetadata = () => { clearTimeout(timer); res(probe.duration || 0); };
+        probe.onerror = () => { clearTimeout(timer); res(0); };
+        probe.src = url;
+      });
+      if (d && isFinite(d)) {
+        t.duration = Math.round(d);
+        await db.put('tracks', t);
+        bus.emit('track-meta', t);
+      }
+    } catch { /* skip */ }
+    await new Promise((r) => setTimeout(r, 8));
+  }
+  durationRunning = false;
+  bus.emit('library', lib);
+}
+
+// ---------- resolving a playable url ----------
+export async function resolveUrl(track, { forProbe = false } = {}) {
+  if (!track) return null;
+  if (sessionFiles.has(track.id)) return URL.createObjectURL(sessionFiles.get(track.id));
+  if (track.src === 'native') {
+    return native.prepareTrack(track, { forProbe });
+  }
+  const source = lib.sources.find((s) => s.id === track.sourceId);
+  if (!source) return null;
+  if (source.kind === 'dir' && source.handle) {
+    const file = await fileFromDir(source.handle, track.relPath);
+    return file ? URL.createObjectURL(file) : null;
+  }
+  if (source.kind === 'files') {
+    const h = fileHandles.get(track.relPath);
+    if (h) {
+      const perm = await h.queryPermission?.({ mode: 'read' });
+      if (perm === 'granted' || !h.queryPermission) {
+        const f = await h.getFile();
+        return URL.createObjectURL(f);
+      }
+    }
+  }
+  return null;
+}
+
+async function fileFromDir(root, relPath) {
+  const parts = relPath.split('/');
+  const name = parts.pop();
+  let dir = root;
+  let key = `${root.name}`;
+  for (const part of parts) {
+    key += `/${part}`;
+    let cached = dirHandles.get(key);
+    if (!cached) {
+      cached = await dir.getDirectoryHandle(part);
+      dirHandles.set(key, cached);
+    }
+    dir = cached;
+  }
+  try {
+    const fh = await dir.getFileHandle(name);
+    return await fh.getFile();
+  } catch {
+    return null;
+  }
+}
+
+// ---------- permissions ----------
+export async function permissionState() {
+  const dirs = lib.sources.filter((s) => s.kind === 'dir' && s.handle);
+  if (!dirs.length) return 'none';
+  let state = 'granted';
+  for (const s of dirs) {
+    try {
+      const p = await s.handle.queryPermission({ mode: 'read' });
+      if (p === 'prompt') state = 'prompt';
+      else if (p === 'denied') state = 'denied';
+    } catch { state = 'prompt'; }
+  }
+  return state;
+}
+
+export async function requestAccess() {
+  let granted = false;
+  for (const s of lib.sources.filter((x) => x.kind === 'dir' && x.handle)) {
+    try {
+      const p = await s.handle.requestPermission({ mode: 'read' });
+      if (p === 'granted') granted = true;
+    } catch { /* ignore */ }
+  }
+  if (granted) {
+    lib.needsReconnect = false;
+    bus.emit('permission', 'granted');
+    queueDurations();
+    return true;
+  }
+  return false;
+}
+
+// ---------- queries ----------
+export function sortedTracks(list = lib.tracks, sort = 'title', dir = 'asc') {
+  const arr = list.slice();
+  const mul = dir === 'desc' ? -1 : 1;
+  const key = {
+    title: (t) => t.title || '',
+    artist: (t) => `${t.artist || ''} ${t.album || ''}`,
+    album: (t) => `${t.album || ''} ${String(t.trackNo).padStart(3, '0')}`,
+    added: (t) => t.added || 0,
+    duration: (t) => t.duration || 0,
+    played: (t) => t.playedAt || 0,
+  }[sort] || ((t) => t.title || '');
+  arr.sort((a, b) => {
+    const va = key(a), vb = key(b);
+    if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * mul;
+    return collator.compare(String(va), String(vb)) * mul;
+  });
+  return arr;
+}
+
+export function albums() {
+  const map = new Map();
+  for (const t of lib.tracks) {
+    const key = t.albumKey || `unknown||${t.id}`;
+    if (!map.has(key)) {
+      map.set(key, {
+        key, album: t.album || 'Unknown album', artist: t.albumArtist || t.artist,
+        artId: t.artId, tracks: [], year: t.year, duration: 0,
+      });
+    }
+    const a = map.get(key);
+    a.tracks.push(t);
+    if (!a.artId && t.artId) a.artId = t.artId;
+    a.duration += t.duration || 0;
+  }
+  const out = Array.from(map.values());
+  out.forEach((a) => a.tracks.sort((x, y) => (x.discNo - y.discNo) || (x.trackNo - y.trackNo) || collator.compare(x.title, y.title)));
+  out.sort((a, b) => collator.compare(a.album, b.album));
+  return out;
+}
+
+export function artists() {
+  const map = new Map();
+  for (const t of lib.tracks) {
+    const key = t.artistKey || 'unknown';
+    if (!map.has(key)) map.set(key, { key, artist: t.artist || 'Unknown artist', artId: t.artId, tracks: [], albums: new Set() });
+    const a = map.get(key);
+    a.tracks.push(t);
+    if (!a.artId && t.artId) a.artId = t.artId;
+    a.albums.add(t.albumKey);
+  }
+  const out = Array.from(map.values());
+  out.forEach((a) => { a.albumCount = a.albums.size; delete a.albums; });
+  out.sort((a, b) => collator.compare(a.artist, b.artist));
+  return out;
+}
+
+export function folders() {
+  const map = new Map();
+  for (const t of lib.tracks) {
+    const f = t.folder || '(root)';
+    if (!map.has(f)) map.set(f, { key: f, folder: f, tracks: [] });
+    map.get(f).tracks.push(t);
+  }
+  return Array.from(map.values()).sort((a, b) => collator.compare(a.folder, b.folder));
+}
+
+export function favourites() {
+  return lib.tracks.filter((t) => t.fav);
+}
+
+export function recentlyPlayed(limit = 12) {
+  return lib.tracks.filter((t) => t.playedAt).sort((a, b) => b.playedAt - a.playedAt).slice(0, limit);
+}
+
+export function search(query, limit = 60) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const scored = [];
+  for (const t of lib.tracks) {
+    const hay = t.hay || `${t.title} ${t.artist} ${t.album}`.toLowerCase();
+    let score = 0;
+    let ok = true;
+    for (const tok of tokens) {
+      const at = hay.indexOf(tok);
+      if (at < 0) { ok = false; break; }
+      score += at === 0 ? 6 : 2;
+    }
+    if (!ok) continue;
+    if ((t.title || '').toLowerCase().startsWith(q)) score += 8;
+    if ((t.artist || '').toLowerCase().startsWith(q)) score += 4;
+    score += Math.min(3, (t.playCount || 0) / 4);
+    scored.push([score, t]);
+  }
+  scored.sort((a, b) => b[0] - a[0]);
+  return scored.slice(0, limit).map((x) => x[1]);
+}
+
+// ---------- mutations ----------
+export async function toggleFavourite(trackId) {
+  const t = lib.byId.get(trackId);
+  if (!t) return false;
+  t.fav = !t.fav;
+  await db.put('tracks', t);
+  bus.emit('library', lib);
+  return t.fav;
+}
+
+export async function recordPlay(track) {
+  if (!track) return;
+  track.playedAt = Date.now();
+  track.playCount = (track.playCount || 0) + 1;
+  await db.put('tracks', track);
+  bus.emit('library', lib);
+}
+
+export async function removeTrack(trackId) {
+  const t = lib.byId.get(trackId);
+  if (!t) return;
+  await db.del('tracks', trackId);
+  lib.tracks = lib.tracks.filter((x) => x.id !== trackId);
+  lib.byId.delete(trackId);
+  fpIndex.delete(t.fp);
+  bus.emit('library', lib);
+}
+
+export async function forgetSource(sourceId) {
+  const ids = lib.tracks.filter((t) => t.sourceId === sourceId).map((t) => t.id);
+  for (const id of ids) await db.del('tracks', id);
+  lib.tracks = lib.tracks.filter((t) => t.sourceId !== sourceId);
+  lib.byId = new Map(lib.tracks.map((t) => [t.id, t]));
+  await db.del('sources', sourceId);
+  lib.sources = lib.sources.filter((s) => s.id !== sourceId);
+  bus.emit('library', lib);
+}
+
+export async function clearLibrary() {
+  await db.clear('tracks');
+  await db.clear('art');
+  await db.clear('sources');
+  lib.tracks = []; lib.byId.clear(); lib.sources = []; fpIndex.clear();
+  bus.emit('library', lib);
+}
+
+export function stats() {
+  const total = lib.tracks.reduce((n, t) => n + (t.duration || 0), 0);
+  const albumsCount = new Set(lib.tracks.map((t) => t.albumKey)).size;
+  return { tracks: lib.tracks.length, albums: albumsCount, seconds: total, art: lib.tracks.filter((t) => t.artId).length };
+}
+
+// ---------- playlists ----------
+export async function listPlaylists() {
+  return (await db.getAll('playlists')).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+}
+export async function createPlaylist(name) {
+  const p = { id: `pl_${hash(name + Date.now())}`, name, trackIds: [], created: Date.now(), updated: Date.now() };
+  await db.put('playlists', p);
+  return p;
+}
+export async function updatePlaylist(p) {
+  p.updated = Date.now();
+  await db.put('playlists', p);
+  return p;
+}
+export async function deletePlaylist(id) { await db.del('playlists', id); }
+
+export async function addToPlaylist(playlistId, trackIds) {
+  const p = (await db.getAll('playlists')).find((x) => x.id === playlistId);
+  if (!p) return null;
+  for (const id of trackIds) if (!p.trackIds.includes(id)) p.trackIds.push(id);
+  return updatePlaylist(p);
+}
+
+// ---------- native (Android) import ----------
+export async function importNativeLibrary() {
+  const info = await native.requestPermission();
+  if (!info.ok) {
+    toast(info.message || 'Permission needed to read your music');
+    return 0;
+  }
+  const found = await native.scan();
+  if (!found?.length) { toast('No music found on this device'); return 0; }
+  const sourceId = 'src_native';
+  let source = lib.sources.find((s) => s.id === sourceId);
+  if (!source) {
+    source = { id: sourceId, kind: 'native', name: 'This device', added: Date.now() };
+    await db.put('sources', source);
+    lib.sources.push(source);
+  }
+  const batch = [];
+  let added = 0;
+  const artCacheKeys = new Set();
+  for (const row of found) {
+    const fp = `native:${row.id}|${row.size || 0}`;
+    if (fpIndex.has(fp)) continue;
+    const id = `t_${hash(fp)}`;
+    let artId = null;
+    if (row.albumId && !artCacheKeys.has(row.albumId)) {
+      artCacheKeys.add(row.albumId);
+      try {
+        const dataUrl = await native.getArtwork(row.albumId);
+        if (dataUrl) {
+          const blob = await (await fetch(dataUrl)).blob();
+          artId = `art_a${row.albumId}`;
+          await db.put('art', { id: artId, blob });
+        }
+      } catch { /* no art */ }
+    } else if (row.albumId) {
+      artId = `art_a${row.albumId}`;
+    }
+    const track = {
+      id, fp, name: row.title, relPath: row.path || row.title, folder: row.folder || '',
+      title: row.title, artist: row.artist || 'Unknown artist', album: row.album || '',
+      albumArtist: row.albumArtist || row.artist || 'Unknown artist',
+      genre: row.genre || '', composer: '', trackNo: row.track || 0, discNo: row.disc || 0, year: row.year || '',
+      duration: row.duration ? Math.round(row.duration / 1000) : 0,
+      size: row.size || 0, mtime: row.mtime || 0, artId,
+      sourceId, src: 'native', nativeId: row.id,
+      added: Date.now(), playedAt: 0, playCount: 0, fav: false,
+      hay: `${row.title} ${row.artist} ${row.album} ${row.folder || ''}`.toLowerCase(),
+    };
+    track.albumKey = `${track.albumArtist}||${track.album}`.toLowerCase();
+    track.artistKey = (track.artist || '').toLowerCase();
+    fpIndex.set(fp, id);
+    lib.byId.set(id, track);
+    lib.tracks.push(track);
+    batch.push(track);
+    added++;
+    if (batch.length >= 50) { await saveTracks(batch.splice(0)); bus.emit('import', { phase: 'read', done: added, total: found.length }); }
+  }
+  if (batch.length) await saveTracks(batch);
+  bus.emit('library', lib);
+  toast(added ? `Added ${added} tracks from this device` : 'Library is already up to date');
+  return added;
+}
+
+export async function checkNativePermission() {
+  if (!native.available()) return 'unavailable';
+  return native.hasPermission();
+}
+
+
+// ---------- file access for tag + lyric readers ----------
+export async function fileForTrack(track) {
+  if (!track) return null;
+  if (sessionFiles.has(track.id)) return sessionFiles.get(track.id);
+  if (track.src === 'native') return null;
+  const source = lib.sources.find((s) => s.id === track.sourceId);
+  if (!source) return null;
+  if (source.kind === 'dir' && source.handle) return fileFromDir(source.handle, track.relPath);
+  if (source.kind === 'files') {
+    const h = fileHandles.get(track.relPath);
+    if (h) return h.getFile();
+  }
+  return null;
+}
+
+// A .lrc sitting next to the audio file wins over any lookup.
+export async function lrcForTrack(track) {
+  const source = lib.sources.find((s) => s.id === track.sourceId);
+  if (!source || source.kind !== 'dir' || !source.handle) return null;
+  const rel = track.relPath.replace(/\.[^.]+$/, '.lrc');
+  try {
+    const f = await fileFromDir(source.handle, rel);
+    if (!f) return null;
+    const text = await f.text();
+    return text?.trim() ? text : null;
+  } catch { return null; }
+}
+
+// A cover.jpg / folder.jpg beside the files, used when a tag has no art.
+export async function folderArtFor(track) {
+  const source = lib.sources.find((s) => s.id === track.sourceId);
+  if (!source || source.kind !== 'dir' || !source.handle) return null;
+  const dir = track.folder ? `${track.folder}/` : '';
+  for (const name of ['cover.jpg', 'folder.jpg', 'Cover.jpg', 'front.jpg', 'cover.png']) {
+    try {
+      const f = await fileFromDir(source.handle, dir + name);
+      if (f) return f;
+    } catch { /* next */ }
+  }
+  return null;
+}

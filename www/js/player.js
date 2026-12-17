@@ -1,0 +1,322 @@
+// Venx — the player. One audio element, a queue, and the small extras that
+// make a phone player feel finished: speed, volume, sleep timer, media keys.
+import { bus, clamp, fmtTime, toast, ensureArt } from './ui.js';
+import { getMeta, setMeta, getSettings, setSettings } from './db.js';
+
+const audio = () => document.getElementById('audio');
+
+export const player = {
+  queue: [],          // array of track objects
+  index: -1,
+  playing: false,
+  shuffle: false,
+  repeat: 'off',      // off | all | one
+  rate: 1,
+  volume: 1,
+  muted: false,
+  sleep: null,        // { mode:'time', endsAt } | { mode:'track' }
+  context: 'Library',
+  current: null,
+  _order: [],         // shuffle order (indices into queue)
+  _orderPos: 0,
+  _resolve: null,     // fn(track) -> Promise<url>
+  _persistTimer: null,
+  _sleepTimer: null,
+};
+
+export function initPlayer({ resolve }) {
+  player._resolve = resolve;
+  const a = audio();
+  a.volume = player.volume;
+  a.playbackRate = player.rate;
+
+  a.addEventListener('timeupdate', () => {
+    bus.emit('time', { t: a.currentTime, d: isFinite(a.duration) ? a.duration : player.current?.duration || 0 });
+    schedulePersist();
+  });
+  a.addEventListener('loadedmetadata', () => {
+    bus.emit('time', { t: a.currentTime, d: a.duration });
+    if (player.current && (!player.current.duration || Math.abs(player.current.duration - a.duration) > 2)) {
+      player.current.duration = Math.round(a.duration);
+      bus.emit('track-meta', player.current);
+    }
+    applyRate();
+  });
+  a.addEventListener('play', () => { player.playing = true; syncPlayState(); });
+  a.addEventListener('pause', () => { player.playing = false; syncPlayState(); });
+  a.addEventListener('ended', onEnded);
+  a.addEventListener('error', () => {
+    if (!player.current) return;
+    console.warn('audio error', a.error);
+    toast(`Can't play "${player.current.title}". The file may have moved.`);
+    player.playing = false;
+    syncPlayState();
+  });
+
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.setActionHandler('play', () => player.play());
+    navigator.mediaSession.setActionHandler('pause', () => player.pause());
+    navigator.mediaSession.setActionHandler('nexttrack', () => player.next());
+    navigator.mediaSession.setActionHandler('previoustrack', () => player.prev());
+    navigator.mediaSession.setActionHandler('seekbackward', () => player.seekBy(-10));
+    navigator.mediaSession.setActionHandler('seekforward', () => player.seekBy(10));
+    navigator.mediaSession.setActionHandler('seekto', (e) => { if (e.seekTime != null) player.seekTo(e.seekTime); });
+  }
+
+  restore();
+}
+
+function syncPlayState() {
+  document.body.dataset.playing = String(player.playing);
+  bus.emit('state', player);
+  if ('mediaSession' in navigator) {
+    try { navigator.mediaSession.playbackState = player.playing ? 'playing' : 'paused'; } catch { /* noop */ }
+  }
+}
+
+async function restore() {
+  const s = await getSettings();
+  player.volume = typeof s.volume === 'number' ? s.volume : 1;
+  player.rate = s.rate || 1;
+  const a = audio();
+  a.volume = player.volume;
+  a.playbackRate = player.rate;
+  bus.emit('volume', player.volume);
+  bus.emit('rate', player.rate);
+}
+
+// ---------- queue ----------
+export async function setQueue(tracks, startIndex = 0, context = 'Library', { autoplay = true } = {}) {
+  player.queue = tracks.slice();
+  player.context = context;
+  player.index = clamp(startIndex, 0, tracks.length - 1);
+  buildShuffleOrder();
+  await loadCurrent({ autoplay });
+}
+
+function buildShuffleOrder() {
+  const n = player.queue.length;
+  const idx = Array.from({ length: n }, (_, i) => i);
+  if (player.shuffle && n > 1) {
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [idx[i], idx[j]] = [idx[j], idx[i]];
+    }
+    const cur = idx.indexOf(player.index);
+    if (cur > 0) { [idx[0], idx[cur]] = [idx[cur], idx[0]]; }
+  }
+  player._order = idx;
+  player._orderPos = Math.max(0, idx.indexOf(player.index));
+}
+
+async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
+  const track = player.queue[player.index];
+  if (!track) return;
+  player.current = track;
+  bus.emit('track', track);
+  setMediaSession(track);
+  const a = audio();
+  try {
+    const url = await player._resolve(track);
+    if (!url) throw new Error('no source');
+    a.src = url;
+    a.load();
+    applyRate();
+    a.currentTime = seek || 0;
+    if (autoplay) await a.play().catch(() => { player.playing = false; syncPlayState(); });
+  } catch (err) {
+    console.warn('resolve failed', err);
+    toast(`Couldn't open "${track.title}". Try reconnecting the library.`);
+    player.playing = false;
+    syncPlayState();
+    return;
+  }
+  bus.emit('state', player);
+  schedulePersist();
+}
+
+async function setMediaSession(track) {
+  if (!('mediaSession' in navigator) || !window.MediaMetadata) return;
+  try {
+    let artwork = [];
+    if (track.artId) {
+      const url = await ensureArt(track.artId);
+      if (url) artwork = [{ src: url, sizes: '512x512', type: 'image/jpeg' }];
+    }
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.title,
+      artist: track.artist,
+      album: track.album || '',
+      artwork,
+    });
+  } catch { /* noop */ }
+}
+
+export function playIndex(i, { autoplay = true } = {}) {
+  if (i < 0 || i >= player.queue.length) return;
+  player.index = i;
+  player._orderPos = Math.max(0, player._order.indexOf(i));
+  loadCurrent({ autoplay });
+}
+
+export async function playTracks(tracks, track, context) {
+  const i = tracks.findIndex((t) => t.id === track.id);
+  await setQueue(tracks, i < 0 ? 0 : i, context);
+}
+
+export function toggle() { player.playing ? player.pause() : player.play(); }
+export function play() { audio().play().catch(() => {}); }
+export function pause() { audio().pause(); }
+
+export function next(auto = false) {
+  if (!player.queue.length) return;
+  if (auto && player.repeat === 'one') { seekTo(0); play(); return; }
+  if (player.shuffle) {
+    if (player._orderPos < player._order.length - 1) { player._orderPos++; playIndex(player._order[player._orderPos]); }
+    else if (player.repeat === 'all') { buildShuffleOrder(); player._orderPos = 0; playIndex(player._order[0]); }
+    else { pause(); seekTo(0); }
+    return;
+  }
+  if (player.index < player.queue.length - 1) playIndex(player.index + 1);
+  else if (player.repeat === 'all') playIndex(0);
+  else { pause(); seekTo(0); }
+}
+
+export function prev() {
+  if (!player.queue.length) return;
+  const a = audio();
+  if (a.currentTime > 3.5) { seekTo(0); return; }
+  if (player.shuffle) {
+    if (player._orderPos > 0) { player._orderPos--; playIndex(player._order[player._orderPos]); }
+    else { seekTo(0); }
+    return;
+  }
+  if (player.index > 0) playIndex(player.index - 1);
+  else seekTo(0);
+}
+
+function onEnded() {
+  if (player.sleep?.mode === 'track') { stopSleep(); pause(); seekTo(0); return; }
+  next(true);
+}
+
+export function seekTo(sec) {
+  const a = audio();
+  if (!isFinite(a.duration)) return;
+  a.currentTime = clamp(sec, 0, a.duration);
+  bus.emit('time', { t: a.currentTime, d: a.duration });
+}
+export function seekFraction(f) {
+  const a = audio();
+  if (!isFinite(a.duration)) return;
+  seekTo(f * a.duration);
+}
+export function seekBy(delta) {
+  seekTo((audio().currentTime || 0) + delta);
+}
+
+export function setVolume(v, { persist = true } = {}) {
+  player.volume = clamp(v, 0, 1);
+  player.muted = player.volume === 0;
+  audio().volume = player.volume;
+  bus.emit('volume', player.volume);
+  if (persist) setSettings({ volume: player.volume });
+}
+export function toggleMute() {
+  if (player.volume > 0) { player._lastVol = player.volume; setVolume(0); }
+  else setVolume(player._lastVol || 0.7);
+}
+
+export function setRate(r) {
+  player.rate = r;
+  applyRate();
+  setSettings({ rate: r });
+  bus.emit('rate', r);
+}
+function applyRate() {
+  const a = audio();
+  if (a) a.playbackRate = player.rate;
+  a?.preservesPitch !== undefined && (a.preservesPitch = true);
+}
+
+export function toggleShuffle() {
+  player.shuffle = !player.shuffle;
+  buildShuffleOrder();
+  bus.emit('state', player);
+  toast(player.shuffle ? 'Shuffle on' : 'Shuffle off', 1200);
+}
+export function cycleRepeat() {
+  player.repeat = player.repeat === 'off' ? 'all' : player.repeat === 'all' ? 'one' : 'off';
+  bus.emit('state', player);
+  toast(player.repeat === 'off' ? 'Repeat off' : player.repeat === 'all' ? 'Repeat queue' : 'Repeat one', 1200);
+}
+
+// ---------- sleep timer ----------
+export function setSleep(minutes) {
+  clearInterval(player._sleepTimer);
+  if (!minutes) { player.sleep = null; bus.emit('sleep', null); return; }
+  if (minutes === 'track') {
+    player.sleep = { mode: 'track' };
+  } else {
+    player.sleep = { mode: 'time', endsAt: Date.now() + minutes * 60000 };
+    player._sleepTimer = setInterval(() => {
+      if (!player.sleep || player.sleep.mode !== 'time') return;
+      const left = player.sleep.endsAt - Date.now();
+      if (left <= 0) {
+        pause();
+        stopSleep();
+        toast('Sleep timer ended. Music stopped.', 3000);
+      } else {
+        bus.emit('sleep', player.sleep);
+      }
+    }, 1000);
+  }
+  bus.emit('sleep', player.sleep);
+  toast(minutes === 'track' ? 'Stopping after this track' : `Sleep timer: ${minutes} min`, 1800);
+}
+export function stopSleep() {
+  clearInterval(player._sleepTimer);
+  player.sleep = null;
+  bus.emit('sleep', null);
+}
+export function sleepLabel() {
+  if (!player.sleep) return null;
+  if (player.sleep.mode === 'track') return 'End of track';
+  const left = Math.max(0, Math.round((player.sleep.endsAt - Date.now()) / 1000));
+  return fmtTime(left);
+}
+
+// ---------- persistence ----------
+function schedulePersist() {
+  clearTimeout(player._persistTimer);
+  player._persistTimer = setTimeout(persist, 2500);
+}
+function persist() {
+  if (!player.current) return;
+  setMeta('lastPlayback', {
+    ids: player.queue.map((t) => t.id),
+    index: player.index,
+    position: audio().currentTime || 0,
+    context: player.context,
+    at: Date.now(),
+  });
+}
+export async function restoreQueue(tracksById) {
+  const last = await getMeta('lastPlayback');
+  if (!last || !last.ids?.length) return false;
+  const tracks = last.ids.map((id) => tracksById.get(id)).filter(Boolean);
+  if (!tracks.length) return false;
+  player.queue = tracks;
+  player.index = clamp(last.index || 0, 0, tracks.length - 1);
+  player.context = last.context || 'Library';
+  player.current = tracks[player.index];
+  bus.emit('track', player.current);
+  bus.emit('state', player);
+  // do not autoplay on boot; just show it in the bar, ready to resume
+  const a = audio();
+  try {
+    const url = await player._resolve(player.current);
+    if (url) { a.src = url; a.load(); a.currentTime = last.position || 0; }
+  } catch { /* noop */ }
+  return true;
+}

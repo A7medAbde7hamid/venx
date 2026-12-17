@@ -1,0 +1,37 @@
+{
+ "tracks": [
+  {
+   "file": "audio/red01.mp3"
+  },
+  {
+   "file": "audio/nb01.mp3"
+  },
+  {
+   "file": "audio/nb02.mp3"
+  },
+  {
+   "file": "audio/nb03.mp3"
+  },
+  {
+   "file": "audio/nb04.mp3"
+  },
+  {
+   "file": "audio/lt01.mp3"
+  },
+  {
+   "file": "audio/lt02.mp3"
+  },
+  {
+   "file": "audio/lt03.mp3"
+  },
+  {
+   "file": "audio/ds01.mp3"
+  },
+  {
+   "file": "audio/ds02.mp3"
+  },
+  {
+   "file": "audio/ds03.mp3"
+  }
+ ]
+}

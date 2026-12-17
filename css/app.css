@@ -468,9 +468,9 @@ html.light .np-veil{
   padding:6px 22px calc(18px + var(--safe-b));overflow-y:auto;overscroll-behavior:contain;
   gap:0;
 }
-.np-art-wrap{display:flex;justify-content:center;margin:6px 0 20px}
+.np-art-wrap{display:flex;justify-content:center;margin:6px 0 20px;padding:0 18px}
 .np-art{
-  width:min(76vw,340px);aspect-ratio:1;border-radius:var(--r-md);overflow:hidden;position:relative;
+  width:100%;max-width:382px;aspect-ratio:1;border-radius:var(--r-md);overflow:hidden;position:relative;
   background:linear-gradient(150deg,rgb(var(--a1)/.55),rgb(var(--a2)/.8));
   box-shadow:var(--shadow-art);
   transition:transform .5s var(--ease-out),box-shadow .4s;
@@ -676,3 +676,10 @@ input[type=range].seek.big::-webkit-slider-thumb{width:14px;height:14px;margin-t
 .track-name,.track-sub,.card-title,.card-sub,.np-title,.np-artist,.np-album,.pb-title,.pb-artist{unicode-bidi:isolate}
 
 .np-art-wrap{position:relative}
+
+/* album art shape */
+#np[data-art="circle"] .np-art{border-radius:50%}
+#np[data-art="circle"] .np-art img{border-radius:50%}
+#np[data-art="circle"] .np-art .ico{border-radius:50%}
+#np[data-art="circle"] .np-art-wrap{margin-top:24px;margin-bottom:26px}
+#np[data-art="circle"] .np-body{padding-top:4px}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Venx</string>
+    <string name="title_activity_main">Venx</string>
+    <string name="package_name">com.venx.music</string>
+    <string name="custom_url_scheme">com.venx.music</string>
+</resources>

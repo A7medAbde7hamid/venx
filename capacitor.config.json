@@ -1,0 +1,12 @@
+{
+  "appId": "com.venx.music",
+  "appName": "Venx",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#08080b"
+  },
+  "plugins": {
+    "VenxMedia": {}
+  }
+}

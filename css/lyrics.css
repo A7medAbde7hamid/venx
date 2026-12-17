@@ -110,8 +110,8 @@
 .seek-thumb{position:absolute;left:var(--p,0%);top:50%;width:12px;height:12px;border-radius:50%;background:var(--text);transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(0,0,0,.4)}
 
 /* 2 ring around the art */
-.seek-ring{position:absolute;left:50%;top:50%;width:min(calc(76vw + 46px),388px);aspect-ratio:1;transform:translate(-50%,-50%);touch-action:none;overflow:visible;z-index:3}
-@media (min-width:920px){.seek-ring{width:min(calc(100% + 46px),448px)}}
+.seek-ring{position:absolute;left:50%;top:50%;width:100%;aspect-ratio:1;transform:translate(-50%,-50%);touch-action:none;overflow:visible;z-index:3}
+
 
 /* 3 arc */
 .seek-arc{width:100%;height:104px;margin-top:-8px;touch-action:none;overflow:visible;display:block}
@@ -178,3 +178,44 @@
 .pv-side::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;transform:translateX(-50%);border-radius:3px;background:var(--line-strong)}
 .pv-side i{position:absolute;left:50%;top:0;width:3px;transform:translateX(-50%);border-radius:3px;background:rgb(var(--a1));animation:pvSide 3.2s linear infinite}
 @keyframes pvSide{from{height:0}to{height:100%}}
+
+/* artwork shape picker */
+.shape-pick{display:flex;gap:8px;margin-top:10px}
+.shape-tile{
+  display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:11px;
+  border:1px solid var(--line);font-size:12.5px;color:var(--muted);transition:all .2s;
+}
+.shape-tile.is-on{border-color:var(--accent);color:var(--text);background:var(--accent-soft)}
+.sp-square{width:16px;height:16px;border-radius:4px;background:currentColor;opacity:.7}
+.sp-circle{width:16px;height:16px;border-radius:50%;background:currentColor;opacity:.7}
+.shape-note{display:block;margin-top:9px;font-size:11.5px;color:var(--muted);line-height:1.45}
+
+/* accent chips */
+.accent-row{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.accent-label{font-size:13px;color:var(--text-dim);margin-right:4px}
+.accent-chip{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;transition:transform .15s,border-color .2s}
+.accent-chip:active{transform:scale(.92)}
+.accent-chip i{width:16px;height:16px;border-radius:50%;display:block}
+.accent-chip.is-on{border-color:var(--text);box-shadow:0 0 0 2px var(--bg) inset}
+.ac-brass{background:rgb(206 158 96)} .ac-rose{background:rgb(210 118 128)}
+.ac-moss{background:rgb(150 178 112)} .ac-ice{background:rgb(130 176 214)}
+.ac-clay{background:rgb(206 130 92)} .ac-auto{background:linear-gradient(135deg,var(--text),var(--muted))}
+.ac-art{background:conic-gradient(from 0deg,rgb(var(--a1)),rgb(var(--a2)),rgb(var(--a1)))}
+
+/* now playing layout picker */
+.layout-pick{display:flex;gap:8px;margin-top:10px}
+.layout-tile{display:flex;flex-direction:column;align-items:center;gap:7px;padding:8px;border-radius:12px;border:1px solid var(--line);font-size:11.5px;color:var(--muted);flex:1;transition:all .2s}
+.layout-tile.is-on{border-color:var(--accent);color:var(--text);background:var(--accent-soft)}
+.layout-mock{width:100%;height:58px;border-radius:8px;background:var(--bg);display:flex;flex-direction:column;gap:3px;padding:7px;border:1px solid var(--line)}
+.lm-art{width:20px;height:20px;border-radius:4px;background:var(--line-strong);display:block}
+.lm-line{height:3px;border-radius:2px;background:var(--line-strong);display:block;width:78%}
+.lm-line.short{width:46%}
+.lm-bar{height:2px;border-radius:2px;background:var(--accent);width:60%;margin-top:auto;display:block}
+.layout-mock.compact .lm-art{width:13px;height:13px;border-radius:3px}
+
+/* console: art stays small, lyrics keep the room */
+#np[data-layout="console"] .np-art-wrap{padding:0}
+#np[data-layout="console"] .np-art{width:118px;max-width:118px}
+#np[data-layout="console"] .seek-ring{display:none}
+#np[data-layout="console"] .np-art img{border-radius:14px}
+#np[data-layout="console"] .np-art{border-radius:14px}

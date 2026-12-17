@@ -30,7 +30,10 @@ async function applyTheme() {
     applyAccent(null, { dark: theme !== 'porcelain' });
   }
   const np = document.getElementById('np');
-  if (np) np.dataset.layout = s.layout || 'cover';
+  if (np) {
+    np.dataset.layout = s.layout || 'cover';
+    np.dataset.art = (s.seek || 'ring') === 'ring' ? 'circle' : 'square';
+  }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme === 'porcelain' ? '#f2eee5' : theme === 'amoled' ? '#000000' : theme === 'tide' ? '#06121a' : theme === 'dune' ? '#15100b' : '#08080b');
 }
@@ -572,6 +575,8 @@ async function boot() {
   const qp = new URLSearchParams(location.search);
   if (qp.get('seek')) { await setSettings({ seek: qp.get('seek') }); }
   if (qp.get('theme')) { await setSettings({ theme: qp.get('theme') }); await applyTheme(); }
+  if (qp.get('layout')) { await setSettings({ layout: qp.get('layout') }); await applyTheme(); }
+  await applyTheme();
   await seekUI.mount();
 
   const params = new URLSearchParams(location.search);

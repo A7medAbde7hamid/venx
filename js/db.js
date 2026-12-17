@@ -71,7 +71,7 @@ export const db = {
 export const DEFAULTS = {
   theme: 'ink',             // ink | amoled | porcelain | dune | tide | system
   layout: 'cover',          // cover | console
-  seek: 'ring',             // ring | arc | wave | bar
+  seek: 'ring',             // ring | arc | wave | segments | playring | side | bar
   accent: 'auto',           // auto | brass | rose | moss | ice | clay
   accentFromArt: true,
   volume: 1,

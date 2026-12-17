@@ -1,1 +1,1 @@
-{"name":"venx","type":"module","version":"0.1.0","private":true}
+{"name":"venx","type":"module","version":"0.1.0","private":true,"dependencies":{"@capacitor/android":"^6.2.4","@capacitor/cli":"^6.2.4","@capacitor/core":"^6.2.4"}}
