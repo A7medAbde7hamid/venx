@@ -271,7 +271,8 @@ function wire() {
 
     const trackEl = e.target.closest('[data-track-id]');
     if (trackEl) {
-      if (e.target.closest('[data-act="track-menu"]')) return;
+      const menuBtn = e.target.closest('[data-act="track-menu"]');
+      if (menuBtn) { await handleAction('track-menu', menuBtn); return; }
       const id = trackEl.dataset.trackId;
       const track = lib.byId.get(id);
       if (!track) return;

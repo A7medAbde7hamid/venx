@@ -1,6 +1,6 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
-import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists } from './library.js';
+import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl } from './library.js';
 import { player, setQueue, position, duration } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt } from './ui.js';
 import { getSettings, setSettings } from './db.js';
@@ -620,6 +620,7 @@ export function openTrackMenu(track) {
     title: track.title,
     body: `
       <button class="opt" data-sheet-act="fav"><svg class="ico"><use href="#${inFav ? 'i-heart-fill' : 'i-heart'}"/></svg>${inFav ? 'Remove from favourites' : 'Add to favourites'}</button>
+      <button class="opt" data-sheet-act="edit"><svg class="ico"><use href="#i-spark"/></svg>Edit info &amp; cover</button>
       <button class="opt" data-sheet-act="lyrics"><svg class="ico"><use href="#i-note"/></svg>Lyrics &amp; timing</button>
       <button class="opt" data-sheet-act="queue-next"><svg class="ico"><use href="#i-queue"/></svg>Play next</button>
       <button class="opt" data-sheet-act="add-playlist"><svg class="ico"><use href="#i-plus"/></svg>Add to playlist</button>
@@ -633,6 +634,7 @@ export function openTrackMenu(track) {
         const act = btn.dataset.sheetAct;
         closeSheet();
         if (act === 'fav') { const { toggleFavourite } = await import('./library.js'); await toggleFavourite(track.id); renderPlayerBar(); syncButtons(); }
+        if (act === 'edit') openEditInfo(track);
         if (act === 'lyrics') {
           const { openLyricsSheet } = await import('./lyrics-ui.js');
           if (player.current?.id !== track.id) { const list = V_list(); const i = list.findIndex((t) => t.id === track.id); await (await import('./player.js')).setQueue(list, i < 0 ? 0 : i, 'Library'); }
@@ -798,6 +800,95 @@ export function openAlbumMenu(a) {
           const shuffled = a.tracks.slice().sort(() => Math.random() - 0.5);
           import('./player.js').then(({ setQueue, toggleShuffle }) => { if (!player.shuffle) toggleShuffle(); setQueue(shuffled, 0, a.album); });
         }
+      });
+    },
+  });
+}
+
+
+// ---------- edit info sheet ----------
+export function openEditInfo(track) {
+  const inAlbum = !!track.album || !!folderName(track);
+  const field = (id, label, value, ph = '') => `
+    <label class="ef">
+      <span>${label}</span>
+      <input class="ef-in" id="${id}" value="${esc(value || '')}" placeholder="${esc(ph)}" dir="auto" autocapitalize="words" spellcheck="false">
+    </label>`;
+  openSheet({
+    title: 'Edit info',
+    body: `
+      <div class="edit-form">
+        ${field('efTitle', 'Title', track.title, 'Track title')}
+        ${field('efArtist', 'Artist', track.artist === 'Unknown artist' ? '' : track.artist, 'Artist')}
+        ${field('efAlbum', 'Album', track.album, albumTitleOf(track))}
+        ${field('efYear', 'Year', track.year, '')}
+        <div class="ef-cover">
+          <span class="ef-cover-art" id="efCover">${artBox(track, 'track-art')}</span>
+          <div class="ef-cover-btns">
+            <button class="opt sm" data-ef="pick"><svg class="ico"><use href="#i-upload"/></svg>Pick a cover from this phone</button>
+            <button class="opt sm" data-ef="search"><svg class="ico"><use href="#i-search"/></svg>Find a cover online</button>
+          </div>
+        </div>
+        <div id="efResults"></div>
+        ${inAlbum ? `<label class="ef-check"><input type="checkbox" id="efAll" checked><span>Apply to the whole album (${esc(albumTitleOf(track))})</span></label>` : ''}
+        <div class="ef-actions">
+          <button class="btn-ghost" data-ef="cancel">Cancel</button>
+          <button class="btn-primary" data-ef="save">Save</button>
+        </div>
+        <input type="file" id="efFile" accept="image/*" hidden>
+      </div>`,
+    onMount: (body) => {
+      let pendingCover = null;
+      const all = () => !!body.querySelector('#efAll')?.checked;
+      body.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-ef]');
+        if (!btn) return;
+        const act = btn.dataset.ef;
+        if (act === 'cancel') return closeSheet();
+        if (act === 'pick') return body.querySelector('#efFile')?.click();
+        if (act === 'search') {
+          const q = [body.querySelector('#efArtist')?.value, body.querySelector('#efAlbum')?.value || albumTitleOf(track)].filter(Boolean).join(' ');
+          const box = body.querySelector('#efResults');
+          box.innerHTML = '<p class="ef-note">Searching…</p>';
+          const results = await searchCovers(q);
+          if (!results.length) { box.innerHTML = '<p class="ef-note">No covers found for that name. Try the artist and album together.</p>'; return; }
+          box.innerHTML = `<div class="ef-grid">${results.slice(0, 9).map((r, i) => `
+            <button class="ef-hit" data-cover="${i}" title="${esc(r.artist)} — ${esc(r.album)}">
+              <img src="${esc(r.url)}" alt="" loading="lazy">
+            </button>`).join('')}</div>`;
+          box._results = results;
+          return;
+        }
+        if (act === 'save') {
+          const patch = {
+            title: body.querySelector('#efTitle')?.value.trim() || track.title,
+            artist: body.querySelector('#efArtist')?.value.trim() || 'Unknown artist',
+            album: body.querySelector('#efAlbum')?.value.trim() || '',
+            year: body.querySelector('#efYear')?.value.trim() || '',
+          };
+          const n = await updateTrackInfo([track.id], patch, { wholeAlbum: all() });
+          if (pendingCover) await setCoverFor([track.id], pendingCover, { wholeAlbum: all() });
+          closeSheet();
+          toast(n > 1 ? `Updated ${n} tracks` : 'Saved');
+          if (player.current) { renderPlayerBar(); syncButtons(); }
+        }
+      });
+      body.querySelector('#efFile')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        pendingCover = file;
+        const url = URL.createObjectURL(file);
+        body.querySelector('#efCover').innerHTML = `<span class="track-art art-box"><img src="${url}" alt=""></span>`;
+      });
+      body.querySelector('#efResults')?.addEventListener('click', async (e) => {
+        const hit = e.target.closest('[data-cover]');
+        if (!hit) return;
+        const results = body.querySelector('#efResults')._results || [];
+        const item = results[Number(hit.dataset.cover)];
+        if (!item) return;
+        body.querySelector('#efCover').innerHTML = `<span class="track-art art-box"><img src="${esc(item.url)}" alt=""></span>`;
+        pendingCover = await coverBlobFromUrl(item.url);
+        if (!pendingCover) toast('That cover could not be downloaded');
       });
     },
   });

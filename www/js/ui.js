@@ -194,7 +194,10 @@ export function toast(msg, ms = 2200) {
 
 // ---------- bottom sheet ----------
 let sheetOnClose = null;
+let sheetCloseTimer = null;
 export function openSheet({ title = '', body = '', onMount, onClose } = {}) {
+  // a sheet opened while another is closing must survive the pending teardown
+  if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
   const host = $('#sheetHost');
   $('#sheetTitle').textContent = title;
   $('#sheetBody').innerHTML = body;
@@ -209,7 +212,12 @@ export function closeSheet() {
   if (!host || host.hidden) return;
   host.classList.remove('is-open');
   document.body.classList.remove('no-scroll');
-  setTimeout(() => { host.hidden = true; $('#sheetBody').innerHTML = ''; }, 320);
+  if (sheetCloseTimer) clearTimeout(sheetCloseTimer);
+  sheetCloseTimer = setTimeout(() => {
+    host.hidden = true;
+    $('#sheetBody').innerHTML = '';
+    sheetCloseTimer = null;
+  }, 320);
   sheetOnClose?.(); sheetOnClose = null;
 }
 export function isSheetOpen() {

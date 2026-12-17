@@ -21,6 +21,26 @@ let fileHandles = new Map();         // relPath -> FileSystemFileHandle for 'fil
 const fpIndex = new Map();           // fingerprint -> track id
 
 // ---------- load ----------
+// ---------- naming an untagged folder ----------
+// Files called "1", "2", "3" with no album tag still live in folders, and the
+// folder name is the only real information they carry. Group by it, and let the
+// user name the group once.
+export function folderName(t) {
+  const parts = String(t.folder || '').split(/[\\/]/).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : '';
+}
+
+export function albumKeyOf(t) {
+  if (t.album) return `${t.albumArtist || t.artist || ''}||${t.album}`.toLowerCase();
+  const dir = folderName(t);
+  return dir ? `dir||${dir.toLowerCase()}` : `single||${t.id}`;
+}
+
+export function albumTitleOf(t) {
+  if (t.album) return t.album;
+  return folderName(t) || 'Singles';
+}
+
 export async function loadLibrary() {
   const [tracks, sources] = await Promise.all([db.getAll('tracks'), db.getAll('sources')]);
   lib.tracks = tracks;
@@ -28,6 +48,12 @@ export async function loadLibrary() {
   lib.byId = new Map(tracks.map((t) => [t.id, t]));
   fpIndex.clear();
   for (const t of tracks) fpIndex.set(t.fp, t.id);
+  // keys are derived, so recompute them: tracks imported before the folder
+  // grouping existed would otherwise all collapse into one unknown album
+  for (const t of tracks) {
+    const key = albumKeyOf(t);
+    if (t.albumKey !== key) t.albumKey = key;
+  }
   lib.loaded = true;
   bus.emit('library', lib);
   return lib;
@@ -296,10 +322,10 @@ export function sortedTracks(list = lib.tracks, sort = 'title', dir = 'asc') {
 export function albums() {
   const map = new Map();
   for (const t of lib.tracks) {
-    const key = t.albumKey || `unknown||${t.id}`;
+    const key = t.albumKey || albumKeyOf(t);
     if (!map.has(key)) {
       map.set(key, {
-        key, album: t.album || 'Unknown album', artist: t.albumArtist || t.artist,
+        key, album: albumTitleOf(t), artist: t.albumArtist || t.artist,
         artId: t.artId, tracks: [], year: t.year, duration: 0,
       });
     }
@@ -604,4 +630,88 @@ export async function backfillArt() {
   } catch { /* keep whatever we found */ }
   backfillRunning = false;
   return fixed;
+}
+
+
+// ---------- editing what a file says about itself ----------
+// Nothing here touches the file on disk: Venx keeps its own names, so an edit
+// survives a rescan and works for files that have no tags at all.
+export async function updateTrackInfo(trackIds, patch, { wholeAlbum = false } = {}) {
+  const seeds = trackIds.map((id) => lib.byId.get(id)).filter(Boolean);
+  if (!seeds.length) return 0;
+  const targets = new Map();
+  for (const seed of seeds) {
+    targets.set(seed.id, seed);
+    if (!wholeAlbum) continue;
+    const key = seed.albumKey || albumKeyOf(seed);
+    for (const t of lib.tracks) if ((t.albumKey || albumKeyOf(t)) === key) targets.set(t.id, t);
+  }
+  const touched = [];
+  for (const t of targets.values()) {
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) continue;
+      if (k === 'album' && wholeAlbum && t.id !== seeds[0].id && patch.album !== undefined) t.album = patch.album;
+      else t[k] = v;
+    }
+    t.albumArtist = t.albumArtist && t.album ? t.albumArtist : (t.artist || 'Unknown artist');
+    t.artistKey = (t.artist || '').toLowerCase();
+    t.albumKey = albumKeyOf(t);
+    t.hay = `${t.title} ${t.artist} ${t.album} ${t.folder || ''}`.toLowerCase();
+    touched.push(t);
+  }
+  await saveTracks(touched);
+  bus.emit('library', lib);
+  return touched.length;
+}
+
+export async function setCoverFor(trackIds, blob, { wholeAlbum = false } = {}) {
+  const seeds = trackIds.map((id) => lib.byId.get(id)).filter(Boolean);
+  if (!seeds.length || !blob) return 0;
+  const key = wholeAlbum ? (seeds[0].albumKey || albumKeyOf(seeds[0])) : seeds[0].id;
+  const artId = `art_u${Math.abs(hash(`${key}|${Date.now()}`))}`;
+  await db.put('art', { id: artId, blob });
+  const targets = wholeAlbum
+    ? lib.tracks.filter((t) => (t.albumKey || albumKeyOf(t)) === key)
+    : seeds;
+  for (const t of targets) t.artId = artId;
+  await saveTracks(targets);
+  bus.emit('library', lib);
+  return targets.length;
+}
+
+// Album covers from the public iTunes catalogue. Only used when the user asks
+// for it, for a name they typed, so nothing about the library leaves the phone.
+export async function searchCovers(query) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=album&limit=12`;
+  let text = '';
+  try {
+    if (native.available()) {
+      const res = await native.httpGet(url);
+      if (res?.ok) text = res.data;
+    }
+    if (!text) {
+      const r = await fetch(url);
+      if (r.ok) text = await r.text();
+    }
+  } catch { return []; }
+  try {
+    const json = JSON.parse(text);
+    return (json.results || [])
+      .map((r) => ({
+        url: String(r.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
+        album: r.collectionName || '',
+        artist: r.artistName || '',
+      }))
+      .filter((r) => r.url);
+  } catch { return []; }
+}
+
+export async function coverBlobFromUrl(url) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    return await r.blob();
+  } catch { return null; }
 }
