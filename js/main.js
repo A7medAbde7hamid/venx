@@ -498,11 +498,28 @@ async function handleAction(act, el) {
       if (!n) toast('Nothing imported. Check the device check row in Settings.', 3200);
       break;
     }
+    case 'crash-log': {
+      const log = await native.crashLog();
+      openSheet({
+        title: 'Last crash',
+        body: log
+          ? `<pre class="diag">${esc(log)}</pre>
+             <div style="padding:0 14px 14px"><button class="btn btn-ghost" data-clear-crash style="width:100%;height:44px">Clear</button></div>`
+          : `<div class="empty"><p>No crash recorded since the last install.</p></div>`,
+        onMount: (host) => host.addEventListener('click', async (e) => {
+          if (!e.target.closest('[data-clear-crash]')) return;
+          await native.clearCrashLog();
+          closeSheet();
+          toast('Crash log cleared');
+        }),
+      });
+      break;
+    }
     case 'diagnostics': {
       const d = await native.diagnostics();
       openSheet({
         title: 'Device check',
-        body: `<pre class="diag">${esc(JSON.stringify(d, null, 2))}</pre>
+        body: `<pre class="diag">${esc(JSON.stringify({ ...d, lastPlaybackError: player.lastError || null }, null, 2))}</pre>
           <div style="padding:0 16px 14px;color:var(--muted);font-size:12px;line-height:1.5">
           If a scan finds nothing, mediaRows tells us whether Android itself has indexed any audio.</div>`,
       });

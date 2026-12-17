@@ -77,6 +77,13 @@ export function initPlayer({ resolve }) {
       schedulePersist();
     });
     native.onEnded(() => onEnded());
+    native.onError((msg) => {
+      player.lastError = msg;
+      player.playing = false;
+      syncPlayState();
+      bus.emit('playback-error', msg);
+      toast(`Playback error: ${msg}`, 5000);
+    });
   }
 
   if ('mediaSession' in navigator) {
@@ -144,12 +151,12 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   if (isNative()) {
     try {
       const artUrl = await native.artDataUrl(track);
-      const ok = await native.load({
+      const res = await native.load({
         uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
         title: track.title, artist: track.artist, album: track.album || '',
         artUrl, position: seek || 0,
       });
-      if (!ok) throw new Error('native load failed');
+      if (!res?.ok) throw new Error(res?.message || 'native load failed');
       player._pos = seek || 0;
       player._dur = track.duration || 0;
       player.playing = autoplay;
@@ -159,9 +166,29 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       return;
     } catch (err) {
       console.warn('native playback failed', err);
-      toast('Playback failed for this track');
+      player.lastError = String(err?.message || err);
+      // Last resort: stage the one track in cache and let the web view play it.
+      // It keeps sound working while the app is on screen, and the error stays
+      // visible so the native path can be fixed rather than hidden.
+      try {
+        const path = await native.stageFile(track.uri || `content://media/external/audio/media/${track.nativeId}`);
+        if (path) {
+          const a = audio();
+          a.src = window.Capacitor.convertFileSrc(path);
+          a.playbackRate = player.rate;
+          a.volume = player.volume;
+          await a.play();
+          player.playing = true;
+          syncPlayState();
+          bus.emit('playback-error', `${player.lastError} (playing through the fallback)`);
+          toast('Playing through the fallback player', 3500);
+          return;
+        }
+      } catch { /* fall through */ }
       player.playing = false;
       syncPlayState();
+      bus.emit('playback-error', player.lastError);
+      toast(`Playback failed: ${player.lastError}`, 6000);
       return;
     }
   }

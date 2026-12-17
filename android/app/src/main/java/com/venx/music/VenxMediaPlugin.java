@@ -211,6 +211,10 @@ public class VenxMediaPlugin extends Plugin {
         ret.put("permission", hasAudioPermission());
         ret.put("permissionName", audioPermission());
         ret.put("serviceAlive", MediaPlaybackService.get() != null);
+        ret.put("serviceError", MediaPlaybackService.creationError);
+        ret.put("lastError", lastError);
+        ret.put("serviceError", MediaPlaybackService.creationError);
+        ret.put("lastError", lastError);
         try {
             ContentResolver cr = getContext().getContentResolver();
             Cursor c = cr.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -230,35 +234,50 @@ public class VenxMediaPlugin extends Plugin {
         return i > 0 ? path.substring(0, i) : "";
     }
 
+    private static final java.util.HashMap<String, String> ART_CACHE = new java.util.HashMap<>();
+
     @PluginMethod
     public void getArtwork(PluginCall call) {
         String albumId = call.getString("albumId");
         String trackId = call.getString("trackId");
+        String key = (trackId != null ? trackId : "") + "/" + (albumId != null ? albumId : "");
         JSObject ret = new JSObject();
+        if (ART_CACHE.containsKey(key)) {
+            ret.put("dataUrl", ART_CACHE.get(key));
+            call.resolve(ret);
+            return;
+        }
         try {
             byte[] art = null;
-            if (trackId != null) {
-                art = embeddedArt(Uri.parse(MEDIA_URI + trackId));
-            }
-            if (art == null && albumId != null) {
+            if (trackId != null) art = embeddedArt(Uri.parse(MEDIA_URI + trackId));
+            if (art == null && albumId != null && albumId.length() > 0) {
                 Uri albumUri = ContentUris.withAppendedId(
                         Uri.parse("content://media/external/audio/albumart"), Long.parseLong(albumId));
                 art = embeddedArt(albumUri);
             }
             if (art != null) {
-                Bitmap bmp = BitmapFactory.decodeByteArray(art, 0, art.length);
+                // Never decode a full-size scan into memory: a 4000px cover is
+                // 64MB as a bitmap and that is an OOM on a phone.
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(art, 0, art.length, bounds);
+                int sample = 1;
+                int maxSide = Math.max(bounds.outWidth, bounds.outHeight);
+                while (maxSide / sample > 640) sample *= 2;
+
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inSampleSize = sample;
+                Bitmap bmp = BitmapFactory.decodeByteArray(art, 0, art.length, opts);
                 if (bmp != null) {
-                    int max = 640;
-                    float scale = Math.min(1f, (float) max / Math.max(bmp.getWidth(), bmp.getHeight()));
-                    Bitmap scaled = Bitmap.createScaledBitmap(bmp,
-                            Math.max(1, (int) (bmp.getWidth() * scale)),
-                            Math.max(1, (int) (bmp.getHeight() * scale)), true);
                     ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                    scaled.compress(Bitmap.CompressFormat.JPEG, 86, bos);
-                    ret.put("dataUrl", "data:image/jpeg;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP));
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 82, bos);
+                    bmp.recycle();
+                    String dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+                    ART_CACHE.put(key, dataUrl);
+                    ret.put("dataUrl", dataUrl);
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
         }
         call.resolve(ret);
     }
@@ -268,10 +287,10 @@ public class VenxMediaPlugin extends Plugin {
         try {
             r.setDataSource(getContext(), uri);
             return r.getEmbeddedPicture();
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return null;
         } finally {
-            try { r.release(); } catch (Exception ignored) {}
+            try { r.release(); } catch (Throwable ignored) {}
         }
     }
 
@@ -283,65 +302,145 @@ public class VenxMediaPlugin extends Plugin {
     }
 
     private boolean ensureService() {
+        if (player() != null) return true;
         Context ctx = getContext();
+        // startService, not startForegroundService: Media3 promotes the service
+        // itself when playback actually begins. Asking for a foreground service
+        // up front and then failing to promote it in five seconds is exactly the
+        // crash this used to take.
         try {
-            Intent i = new Intent(ctx, MediaPlaybackService.class);
-            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);
-            else ctx.startService(i);
-        } catch (Exception e) {
-            try {
-                ctx.startService(new Intent(ctx, MediaPlaybackService.class));
-            } catch (Exception ignored) {}
+            ctx.startService(new Intent(ctx, MediaPlaybackService.class));
+        } catch (Throwable e) {
+            lastError = "startService: " + e;
+            return false;
         }
-        long deadline = System.currentTimeMillis() + 1500;
+        long deadline = System.currentTimeMillis() + 800;
         while (player() == null && System.currentTimeMillis() < deadline) {
-            try { Thread.sleep(30); } catch (InterruptedException ignored) {}
+            try { Thread.sleep(20); } catch (InterruptedException ignored) {}
         }
         return player() != null;
     }
 
+    private static String lastError = null;
+    private static boolean errorListenerAttached = false;
+
     @PluginMethod
     public void load(PluginCall call) {
-        if (!ensureService()) {
-            JSObject err = new JSObject();
-            err.put("error", "service");
-            call.resolve(err);
-            return;
-        }
-        ExoPlayer p = player();
-        String uri = call.getString("uri");
-        String title = call.getString("title", "");
-        String artist = call.getString("artist", "");
-        String album = call.getString("album", "");
-        String artUrl = call.getString("artUrl");
-        double position = call.getDouble("position", 0d);
-
-        MediaMetadata.Builder meta = new MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist)
-                .setAlbumTitle(album);
-        byte[] art = null;
-        if (artUrl != null && artUrl.startsWith("data:image")) {
-            int comma = artUrl.indexOf(',');
-            if (comma > 0) {
-                try {
-                    art = Base64.decode(artUrl.substring(comma + 1), Base64.DEFAULT);
-                } catch (Exception ignored) {}
+        JSObject ret = new JSObject();
+        try {
+            if (!ensureService()) {
+                ret.put("error", "service");
+                ret.put("message", lastError != null ? lastError : (MediaPlaybackService.creationError != null ? MediaPlaybackService.creationError : "player service did not start"));
+                call.resolve(ret);
+                return;
             }
+            ExoPlayer p = player();
+            if (p == null) {
+                ret.put("error", "service");
+                ret.put("message", "player is null");
+                call.resolve(ret);
+                return;
+            }
+            String uri = call.getString("uri");
+            if (uri == null) {
+                ret.put("error", "uri");
+                call.resolve(ret);
+                return;
+            }
+            String title = call.getString("title", "");
+            String artist = call.getString("artist", "");
+            String album = call.getString("album", "");
+            String artUrl = call.getString("artUrl");
+            double position = call.getDouble("position", 0d);
+
+            MediaMetadata.Builder meta = new MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtist(artist)
+                    .setAlbumTitle(album);
+            if (artUrl != null && artUrl.startsWith("data:image")) {
+                int comma = artUrl.indexOf(',');
+                if (comma > 0) {
+                    try {
+                        byte[] art = Base64.decode(artUrl.substring(comma + 1), Base64.DEFAULT);
+                        meta.setArtworkData(art, MediaMetadata.PICTURE_TYPE_FRONT_COVER);
+                    } catch (Throwable ignored) {}
+                }
+            }
+
+            MediaItem item = new MediaItem.Builder()
+                    .setUri(Uri.parse(uri))
+                    .setMediaMetadata(meta.build())
+                    .build();
+
+            endedSent = false;
+            p.setMediaItem(item);
+            p.prepare();
+            if (position > 0) p.seekTo((long) (position * 1000));
+            p.setPlayWhenReady(true);
+            startTicker();
+            ret.put("ok", true);
+        } catch (Throwable e) {
+            lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
+            ret.put("error", "exception");
+            ret.put("message", lastError);
         }
-        if (art != null) meta.setArtworkData(art, MediaMetadata.PICTURE_TYPE_FRONT_COVER);
+        call.resolve(ret);
+    }
 
-        MediaItem item = new MediaItem.Builder()
-                .setUri(Uri.parse(uri))
-                .setMediaMetadata(meta.build())
-                .build();
+    @PluginMethod
+    public void stageFile(PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            String uri = call.getString("uri");
+            java.io.File out = new java.io.File(getContext().getCacheDir(),
+                    "stage-" + Math.abs(uri.hashCode()) + ".audio");
+            if (!out.exists() || out.length() == 0) {
+                java.io.InputStream in = getContext().getContentResolver().openInputStream(Uri.parse(uri));
+                java.io.FileOutputStream os = new java.io.FileOutputStream(out);
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                in.close();
+                os.close();
+            }
+            ret.put("path", out.getAbsolutePath());
+        } catch (Throwable e) {
+            ret.put("error", String.valueOf(e.getMessage()));
+        }
+        call.resolve(ret);
+    }
 
-        endedSent = false;
-        p.setMediaItem(item);
-        p.prepare();
-        if (position > 0) p.seekTo((long) (position * 1000));
-        p.setPlayWhenReady(true);
-        startTicker();
+    @PluginMethod
+    public void lastError(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("message", lastError);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void getCrashLog(PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            java.io.File f = new java.io.File(getContext().getFilesDir(), VenxApp.CRASH_FILE);
+            if (f.exists()) {
+                byte[] buf = new byte[(int) f.length()];
+                java.io.FileInputStream in = new java.io.FileInputStream(f);
+                in.read(buf);
+                in.close();
+                ret.put("log", new String(buf));
+            }
+        } catch (Throwable e) {
+            ret.put("log", "could not read: " + e);
+        }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void clearCrashLog(PluginCall call) {
+        try {
+            java.io.File f = new java.io.File(getContext().getFilesDir(), VenxApp.CRASH_FILE);
+            f.delete();
+        } catch (Throwable ignored) {}
         call.resolve();
     }
 

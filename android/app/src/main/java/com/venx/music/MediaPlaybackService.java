@@ -19,6 +19,7 @@ import androidx.media3.session.MediaSessionService;
 public class MediaPlaybackService extends MediaSessionService {
 
     private static MediaPlaybackService instance;
+    public static String creationError = null;
     private ExoPlayer player;
     private MediaSession session;
 
@@ -34,6 +35,14 @@ public class MediaPlaybackService extends MediaSessionService {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        try {
+            buildPlayer();
+        } catch (Throwable e) {
+            creationError = e.getClass().getSimpleName() + ": " + e.getMessage();
+        }
+    }
+
+    private void buildPlayer() {
         player = new ExoPlayer.Builder(this).build();
         player.setAudioAttributes(
                 new AudioAttributes.Builder()

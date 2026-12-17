@@ -490,6 +490,8 @@ export async function renderSettings() {
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
           <span class="set-row-text"><b>${fmtCount(pls.length, 'playlist')}</b><span>${esc(pls.map((p) => p.name).slice(0, 4).join(', '))}</span></span></div>` : ''}
+        <button class="set-row" data-act="crash-log"><svg class="ico"><use href="#i-x"/></svg>
+          <span class="set-row-text"><b>Last crash</b><span>The stack trace from the last time the app closed on its own</span></span></button>
         <button class="set-row" data-act="diagnostics"><svg class="ico"><use href="#i-phone"/></svg>
           <span class="set-row-text"><b>Device check</b><span>What the Android side sees: permission, media rows, player service</span></span></button>
         <button class="set-row" data-act="clear-library"><svg class="ico"><use href="#i-trash"/></svg>

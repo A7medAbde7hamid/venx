@@ -80,6 +80,7 @@ html.light .np-veil{
 html.light .np-lyrics{border-top-color:var(--line)}
 
 /* ---------- accent presets ---------- */
+[data-accent="blue"]{--a1:96 148 232;--a2:52 92 156}
 [data-accent="brass"]{--a1:206 158 96;--a2:122 78 52}
 [data-accent="rose"]{--a1:210 118 128;--a2:126 56 74}
 [data-accent="moss"]{--a1:150 178 112;--a2:74 100 62}

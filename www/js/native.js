@@ -78,8 +78,11 @@ export const native = {
     if (!this.available()) return false;
     try {
       const res = await plugin().load({ uri, title, artist, album, artUrl: artUrl || null, position });
-      if (res && res.error) return false;
-      return true;
+      if (res && res.error) {
+        this.lastError = res.message || res.error;
+        return { ok: false, message: this.lastError };
+      }
+      return { ok: true };
     } catch (e) { console.warn('native load failed', e); return false; }
   },
   async play() { try { await plugin().play(); } catch {} },
@@ -90,6 +93,35 @@ export const native = {
   onProgress(cb) {
     if (!this.available()) return;
     plugin().addListener('progress', (data) => cb(data));
+  },
+  onError(cb) {
+    if (!this.available()) return;
+    plugin().addListener('error', (data) => cb(data?.message || 'playback error'));
+  },
+  async stageFile(uri) {
+    if (!this.available()) return null;
+    try {
+      const res = await plugin().stageFile({ uri });
+      return res?.path || null;
+    } catch { return null; }
+  },
+  async stageFile(uri) {
+    if (!this.available()) return null;
+    try {
+      const res = await plugin().stageFile({ uri });
+      return res?.path || null;
+    } catch { return null; }
+  },
+  async crashLog() {
+    if (!this.available()) return null;
+    try {
+      const res = await plugin().getCrashLog();
+      return res?.log || null;
+    } catch { return null; }
+  },
+  async clearCrashLog() {
+    if (!this.available()) return;
+    try { await plugin().clearCrashLog(); } catch {}
   },
   onEnded(cb) {
     if (!this.available()) return;
