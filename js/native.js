@@ -54,6 +54,16 @@ export const native = {
     }
   },
 
+  async equalizerInfo() {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().equalizerInfo(); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
+  async setEqualizer(enabled, bands) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().setEqualizer({ enabled: !!enabled, bands }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
   async scan() {
     if (!this.available()) return [];
     try {

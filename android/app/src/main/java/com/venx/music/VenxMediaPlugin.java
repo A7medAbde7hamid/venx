@@ -10,6 +10,7 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.MediaMetadataRetriever;
+import android.media.audiofx.Equalizer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -53,6 +54,8 @@ public class VenxMediaPlugin extends Plugin {
     private Runnable ticker;
     private boolean endedSent = false;
     private static String lastError = null;
+    private Equalizer equalizer = null;
+    private int equalizerSession = -1;
     private static boolean errorListenerAttached = false;
 
     // ---------------- permissions ----------------
@@ -445,6 +448,74 @@ public class VenxMediaPlugin extends Plugin {
             ExoPlayer p = player();
             if (p != null) p.setVolume((float) v);
             call.resolve();
+        });
+    }
+
+    // ---------------- equaliser ----------------
+    // An Android audio effect bound to the player's session. Everything here is
+    // optional: a phone that refuses the effect still plays, it just sounds flat.
+    @PluginMethod
+    public void equalizerInfo(PluginCall call) {
+        onMain(() -> {
+            JSObject ret = new JSObject();
+            try {
+                ExoPlayer p = player();
+                int session = p == null ? 0 : p.getAudioSessionId();
+                Equalizer probe = new Equalizer(0, session);
+                short bands = probe.getNumberOfBands();
+                short[] range = probe.getBandLevelRange();
+                int[] freqs = new int[bands];
+                for (short i = 0; i < bands; i++) freqs[i] = probe.getCenterFreq(i) / 1000;
+                JSArray arr = new JSArray();
+                for (int f : freqs) arr.put(f);
+                ret.put("ok", true);
+                ret.put("bands", bands);
+                ret.put("freqs", arr);
+                ret.put("minLevel", range[0] / 100);
+                ret.put("maxLevel", range[1] / 100);
+                probe.release();
+            } catch (Throwable t) {
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+            }
+            call.resolve(ret);
+        });
+    }
+
+    @PluginMethod
+    public void setEqualizer(PluginCall call) {
+        final boolean enabled = call.getBoolean("enabled", true);
+        final JSArray bands = call.getArray("bands");
+        onMain(() -> {
+            JSObject ret = new JSObject();
+            try {
+                ExoPlayer p = player();
+                if (p == null) { ret.put("ok", false); ret.put("error", "no player"); call.resolve(ret); return; }
+                int session = p.getAudioSessionId();
+                if (equalizer == null || equalizerSession != session) {
+                    if (equalizer != null) { try { equalizer.release(); } catch (Throwable ignored) {} }
+                    equalizer = new Equalizer(0, session);
+                    equalizerSession = session;
+                }
+                equalizer.setEnabled(enabled);
+                if (bands != null) {
+                    short[] range = equalizer.getBandLevelRange();
+                    short count = equalizer.getNumberOfBands();
+                    int n = Math.min(bands.length(), count);
+                    for (int i = 0; i < n; i++) {
+                        double gain = bands.getDouble(i);
+                        double frac = Math.max(0d, Math.min(1d, (gain + 12d) / 24d));
+                        short level = (short) (range[0] + frac * (range[1] - range[0]));
+                        equalizer.setBandLevel((short) i, level);
+                    }
+                }
+                ret.put("ok", true);
+            } catch (Throwable t) {
+                lastError = "setEqualizer: " + t;
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+            }
+            call.resolve(ret);
         });
     }
 

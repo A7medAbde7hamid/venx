@@ -241,6 +241,18 @@ export async function playTracks(tracks, track, context) {
   await setQueue(tracks, i < 0 ? 0 : i, context);
 }
 
+// The equaliser lives on the native audio session, so it has to be re-applied
+// whenever the session is recreated by a new track.
+export async function applyEqualizer() {
+  const { getSettings } = await import('./db.js');
+  const st = await getSettings();
+  const eq = st.eq;
+  if (!eq) return;
+  const { native } = await import('./native.js');
+  if (!native.available()) return;
+  await native.setEqualizer(!!eq.enabled, eq.bands || [0, 0, 0, 0, 0]);
+}
+
 export function toggle() { if (player.playing) pause(); else play(); }
 export function play() {
   if (isNative()) { native.play(); player.playing = true; syncPlayState(); return; }

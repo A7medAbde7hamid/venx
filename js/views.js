@@ -532,6 +532,9 @@ export async function renderSettings() {
 
     <div class="set-group"><h3>Playback</h3>
       <div class="set-card">
+        <button class="set-row" data-act="eq-sheet"><svg class="ico"><use href="#i-eq"/></svg>
+          <span class="set-row-text"><b>Equaliser</b><span>Five bands, saved per device</span></span>
+          <span class="val">${player.__eqOn ? 'On' : 'Off'}</span></button>
         <button class="set-row" data-act="speed-sheet"><svg class="ico"><use href="#i-speed"/></svg>
           <span class="set-row-text"><b>Playback speed</b><span>Applies to everything you play</span></span>
           <span class="val">${player.rate}×</span></button>
@@ -1014,6 +1017,90 @@ function openFolderNamer(group) {
         if (player.current) { renderPlayerBar(); syncButtons(); }
         openCleanupSheet();
       });
+    },
+  });
+}
+
+
+// ---------- equaliser ----------
+const EQ_FREQS = [60, 230, 910, 3600, 14000];
+const EQ_PRESETS = {
+  flat: [0, 0, 0, 0, 0],
+  bass: [8, 5, 0, -1, -2],
+  vocal: [-2, 0, 5, 4, 1],
+  rock: [5, 2, -1, 3, 5],
+  night: [-4, -2, 0, 2, 3],
+};
+
+export async function openEqualizerSheet() {
+  const st = await getSettings();
+  const eq = st.eq || { enabled: false, bands: [0, 0, 0, 0, 0], preset: 'flat' };
+  const info = await native.equalizerInfo();
+  const bands = (eq.bands && eq.bands.length ? eq.bands : [0, 0, 0, 0, 0]).slice(0, 5);
+  const support = native.available() && info?.ok === false
+    ? `<p class="ef-note">This phone did not give Venx an audio session to shape, so the sliders will move but the sound will not change.</p>`
+    : '';
+  openSheet({
+    title: 'Equaliser',
+    body: `
+      <div class="eq-wrap">
+        <label class="eq-toggle">
+          <input type="checkbox" id="eqOn" ${eq.enabled ? 'checked' : ''}>
+          <span>Turn the equaliser on</span>
+        </label>
+        <div class="eq-bands">
+          ${bands.map((v, i) => `
+            <div class="eq-band">
+              <span class="eq-freq">${EQ_FREQS[i] >= 1000 ? (EQ_FREQS[i] / 1000) + 'k' : EQ_FREQS[i]}</span>
+              <input type="range" class="eq-slider" data-eq="${i}" min="-12" max="12" step="1" value="${v}">
+              <span class="eq-db" id="eqDb${i}">${v > 0 ? '+' : ''}${v}</span>
+            </div>`).join('')}
+        </div>
+        <div class="eq-presets">
+          ${Object.keys(EQ_PRESETS).map((k) => `<button class="eq-preset ${eq.preset === k ? 'is-on' : ''}" data-eq-preset="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}
+        </div>
+        ${support}
+      </div>`,
+    onMount: (body) => {
+      const state = { enabled: eq.enabled, bands: bands.slice(), preset: eq.preset || 'flat' };
+      const apply = async () => {
+        await setSettings({ eq: state });
+        if (native.available()) await native.setEqualizer(state.enabled, state.bands);
+      };
+      const paint = () => {
+        state.bands.forEach((v, i) => {
+          const label = body.querySelector(`#eqDb${i}`);
+          if (label) label.textContent = `${v > 0 ? '+' : ''}${v}`;
+        });
+        body.querySelectorAll('[data-eq-preset]').forEach((b) => b.classList.toggle('is-on', b.dataset.eqPreset === state.preset));
+      };
+      body.querySelector('#eqOn')?.addEventListener('change', (e) => { state.enabled = e.target.checked; apply(); });
+      body.querySelectorAll('[data-eq]').forEach((slider) => {
+        slider.addEventListener('input', (e) => {
+          const i = Number(e.target.dataset.eq);
+          state.bands[i] = Number(e.target.value);
+          state.preset = 'custom';
+          paint();
+        });
+        slider.addEventListener('change', apply);
+      });
+      body.querySelectorAll('[data-eq-preset]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const key = btn.dataset.eqPreset;
+          state.preset = key;
+          state.bands = EQ_PRESETS[key].slice();
+          state.enabled = true;
+          const on = body.querySelector('#eqOn');
+          if (on) on.checked = true;
+          body.querySelectorAll('[data-eq]').forEach((slider) => {
+            const i = Number(slider.dataset.eq);
+            slider.value = String(state.bands[i]);
+          });
+          paint();
+          await apply();
+        });
+      });
+      paint();
     },
   });
 }

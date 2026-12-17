@@ -430,6 +430,7 @@ async function handleAction(act, el) {
     case 'import-folder': pickFolder(); break;
     case 'import-files': pickFiles(); break;
     case 'cleanup': V.openCleanupSheet(); break;
+    case 'eq-sheet': V.openEqualizerSheet(); break;
     case 'import-menu': importMenu(); break;
     case 'sort-sheet': V.openSortSheet(); break;
     case 'play-list': {
@@ -552,6 +553,7 @@ async function handleAction(act, el) {
 function wirePlayer() {
   bus.on('track', async (t) => {
     V.updateNowPlaying(t);
+    import('./player.js').then((m) => m.applyEqualizer());
     seekUI.mount();
     refreshLyrics(t);
     accentForTrack(t);
