@@ -4,6 +4,7 @@ import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed
 import { player, setQueue } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt } from './ui.js';
 import { getSettings, setSettings } from './db.js';
+import { seekUI } from './seek.js';
 import { native } from './native.js';
 
 export const viewState = {
@@ -364,14 +365,36 @@ export async function renderSettings() {
   const st = stats();
   const pls = await listPlaylists();
   const view = $('#view');
-  const themes = [['dark', 'Dark', '#0b0b10', '#f4f1ea'], ['light', 'Light', '#f2eee5', '#16140f'], ['system', 'Auto', '#2a2a31', '#dcd8cf']];
+  const themes = [['ink', 'Ink', '#0b0b10', '#f4f1ea', '#ce9e60'], ['amoled', 'AMOLED', '#000000', '#ffffff', '#deb06e'], ['porcelain', 'Porcelain', '#f2eee5', '#16140f', '#b06a2c'], ['dune', 'Dune', '#15100b', '#f6ead6', '#d6964e'], ['tide', 'Tide', '#06121a', '#e8f2f4', '#68beb2'], ['system', 'Auto', '#2a2a31', '#dcd8cf', '#ce9e60']];
   view.innerHTML = `
     <div class="set-group"><h3>Appearance</h3>
       <div class="set-card">
         <div class="theme-grid">
-          ${themes.map(([k, label, bg, fg]) => `<button class="theme-tile ${s.theme === k ? 'is-on' : ''}" data-theme-set="${k}">
-            <span class="theme-swatch" style="background:${bg}"><i style="background:${fg};width:70%"></i><i style="background:${fg};width:45%"></i><i style="background:rgb(206 158 96);width:30%"></i></span>
+          ${themes.map(([k, label, bg, fg, ac]) => `<button class="theme-tile ${s.theme === k ? 'is-on' : ''}" data-theme-set="${k}">
+            <span class="theme-swatch" style="background:${bg}"><i style="background:${fg};width:70%"></i><i style="background:${fg};width:45%"></i><i style="background:${ac};width:30%"></i></span>
             <span class="theme-name">${label}</span></button>`).join('')}
+        </div>
+        <div class="accent-row">
+          <span class="accent-label">Accent</span>
+          ${[['art', 'From artwork'], ['auto', 'Theme'], ['brass', 'Brass'], ['rose', 'Rose'], ['moss', 'Moss'], ['ice', 'Ice'], ['clay', 'Clay']]
+            .map(([k, label]) => `<button class="accent-chip ${(k === 'art' && s.accentFromArt) || (!s.accentFromArt && (s.accent === k || (k === 'auto' && (!s.accent || s.accent === 'auto')))) ? 'is-on' : ''}"
+              data-accent-set="${k}" title="${label}"><i class="ac-${k}"></i></button>`).join('')}
+        </div>
+        <button class="set-row" data-act="seek-chooser">
+          <svg class="ico"><use href="#i-speed"/></svg>
+          <span class="set-row-text"><b>Seek control</b><span>Seven shapes, all draggable</span></span>
+          <span class="val">${({ring:'Ring',arc:'Arc',wave:'Wave',segments:'Blocks',playring:'Play ring',side:'Side bar',bar:'Bar'})[s.seek || 'ring']}</span>
+        </button>
+        <div class="set-row" style="display:block">
+          <b style="font-size:14px;font-weight:500">Now playing layout</b>
+          <div class="layout-pick">
+            <button class="layout-tile ${(s.layout || 'cover') === 'cover' ? 'is-on' : ''}" data-layout-set="cover">
+              <span class="layout-mock"><i class="lm-art"></i><i class="lm-line"></i><i class="lm-line short"></i><i class="lm-bar"></i></span>
+              <span>Cover</span></button>
+            <button class="layout-tile ${s.layout === 'console' ? 'is-on' : ''}" data-layout-set="console">
+              <span class="layout-mock compact"><i class="lm-art sm"></i><i class="lm-line"></i><i class="lm-line short"></i><i class="lm-bar"></i><i class="lm-line"></i></span>
+              <span>Console</span></button>
+          </div>
         </div>
         <button class="set-row" data-act="toggle-accent">
           <svg class="ico"><use href="#i-palette"/></svg>
@@ -500,26 +523,24 @@ export async function updateNowPlaying(track) {
 
 export function updateTimes(t, d) {
   const pct = d ? (t / d) * 100 : 0;
-  const seek = $('#npSeek');
-  if (seek && !seek.dataset.dragging) { seek.value = String(Math.round(pct * 10)); seek.style.setProperty('--p', `${pct}%`); }
   const pbSeek = $('#pbSeek');
   if (pbSeek && !pbSeek.dataset.dragging) { pbSeek.value = String(Math.round(pct * 10)); pbSeek.style.setProperty('--p', `${pct}%`); }
-  $('#npCur').textContent = fmtTime(t);
-  $('#npDur').textContent = fmtTime(d);
-  $('#pbCur').textContent = fmtTime(t);
-  $('#pbDur').textContent = fmtTime(d);
+  seekUI.set(t, d);
   const prog = $('#pbProgress i');
   if (prog) prog.style.width = `${pct}%`;
   if (player.sleep) $('#npSleepLabel').textContent = player.sleep.mode === 'track' ? 'End of track' : sleepCountdown();
 }
 
 // ---------- sheets ----------
+function V_list() { return viewState.list.length ? viewState.list : lib.tracks; }
+
 export function openTrackMenu(track) {
   const inFav = track.fav;
   openSheet({
     title: track.title,
     body: `
       <button class="opt" data-sheet-act="fav"><svg class="ico"><use href="#${inFav ? 'i-heart-fill' : 'i-heart'}"/></svg>${inFav ? 'Remove from favourites' : 'Add to favourites'}</button>
+      <button class="opt" data-sheet-act="lyrics"><svg class="ico"><use href="#i-note"/></svg>Lyrics &amp; timing</button>
       <button class="opt" data-sheet-act="queue-next"><svg class="ico"><use href="#i-queue"/></svg>Play next</button>
       <button class="opt" data-sheet-act="add-playlist"><svg class="ico"><use href="#i-plus"/></svg>Add to playlist</button>
       <button class="opt" data-sheet-act="go-album"><svg class="ico"><use href="#i-disc"/></svg>Go to album</button>
@@ -532,6 +553,11 @@ export function openTrackMenu(track) {
         const act = btn.dataset.sheetAct;
         closeSheet();
         if (act === 'fav') { const { toggleFavourite } = await import('./library.js'); await toggleFavourite(track.id); renderPlayerBar(); syncButtons(); }
+        if (act === 'lyrics') {
+          const { openLyricsSheet } = await import('./lyrics-ui.js');
+          if (player.current?.id !== track.id) { const list = V_list(); const i = list.findIndex((t) => t.id === track.id); await (await import('./player.js')).setQueue(list, i < 0 ? 0 : i, 'Library'); }
+          openLyricsSheet();
+        }
         if (act === 'queue-next') { player.queue.splice(player.index + 1, 0, track); toast('Playing next'); }
         if (act === 'add-playlist') openAddToPlaylist([track.id]);
         if (act === 'go-album') location.hash = `#/album/${encodeURIComponent(track.albumKey)}`;

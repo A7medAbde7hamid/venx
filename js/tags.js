@@ -75,6 +75,15 @@ function parseID3(buf) {
       const enc = body[0];
       const val = decodeText(body.subarray(1), enc);
       if (val) tags[ID3_MAP[id]] = val;
+    } else if (id === 'USLT' || id === 'ULT') {
+      try {
+        const enc = body[0];
+        let p2 = 4; // encoding + 3 byte language
+        const dEnd = nullTermEnd(body, p2, enc === 1 || enc === 2);
+        p2 = dEnd + (enc === 1 || enc === 2 ? 2 : 1);
+        const txt = decodeText(body.subarray(p2), enc);
+        if (txt) tags.lyrics = (tags.lyrics ? tags.lyrics + '\n' : '') + txt;
+      } catch { /* ignore */ }
     } else if (id === 'APIC' || id === 'PIC') {
       try {
         const enc = body[0];
@@ -314,4 +323,11 @@ export async function shrinkArt(picture, max = 640) {
   } catch {
     return blob;
   }
+}
+
+
+// Pull an unsynchronised lyric frame (USLT) out of an ID3v2 tag.
+export function parseUslt(buf) {
+  const tags = parseID3(buf);
+  return tags?.lyrics || null;
 }

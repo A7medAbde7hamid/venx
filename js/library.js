@@ -514,3 +514,46 @@ export async function checkNativePermission() {
   if (!native.available()) return 'unavailable';
   return native.hasPermission();
 }
+
+
+// ---------- file access for tag + lyric readers ----------
+export async function fileForTrack(track) {
+  if (!track) return null;
+  if (sessionFiles.has(track.id)) return sessionFiles.get(track.id);
+  if (track.src === 'native') return null;
+  const source = lib.sources.find((s) => s.id === track.sourceId);
+  if (!source) return null;
+  if (source.kind === 'dir' && source.handle) return fileFromDir(source.handle, track.relPath);
+  if (source.kind === 'files') {
+    const h = fileHandles.get(track.relPath);
+    if (h) return h.getFile();
+  }
+  return null;
+}
+
+// A .lrc sitting next to the audio file wins over any lookup.
+export async function lrcForTrack(track) {
+  const source = lib.sources.find((s) => s.id === track.sourceId);
+  if (!source || source.kind !== 'dir' || !source.handle) return null;
+  const rel = track.relPath.replace(/\.[^.]+$/, '.lrc');
+  try {
+    const f = await fileFromDir(source.handle, rel);
+    if (!f) return null;
+    const text = await f.text();
+    return text?.trim() ? text : null;
+  } catch { return null; }
+}
+
+// A cover.jpg / folder.jpg beside the files, used when a tag has no art.
+export async function folderArtFor(track) {
+  const source = lib.sources.find((s) => s.id === track.sourceId);
+  if (!source || source.kind !== 'dir' || !source.handle) return null;
+  const dir = track.folder ? `${track.folder}/` : '';
+  for (const name of ['cover.jpg', 'folder.jpg', 'Cover.jpg', 'front.jpg', 'cover.png']) {
+    try {
+      const f = await fileFromDir(source.handle, dir + name);
+      if (f) return f;
+    } catch { /* next */ }
+  }
+  return null;
+}

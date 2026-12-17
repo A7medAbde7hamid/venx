@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-accent="art">
+<html lang="en" data-theme="ink" data-accent="art">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
@@ -10,6 +10,8 @@
 <link rel="icon" href="./icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="stylesheet" href="./css/app.css">
+<link rel="stylesheet" href="./css/themes.css">
+<link rel="stylesheet" href="./css/lyrics.css">
 <script>
 window.addEventListener('error',e=>{document.documentElement.setAttribute('data-err',(e.message||'')+' @ '+(e.filename||'').split('/').pop()+':'+(e.lineno||''));});
 window.addEventListener('unhandledrejection',e=>{document.documentElement.setAttribute('data-err','promise: '+((e.reason&&e.reason.stack)||e.reason));});
@@ -141,7 +143,7 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
   <button class="tab" data-nav="settings"><svg class="ico"><use href="#i-settings"/></svg><span>Settings</span></button>
 </nav>
 
-<section class="np" id="np" aria-hidden="true" aria-label="Now playing">
+<section class="np" id="np" data-layout="cover" aria-hidden="true" aria-label="Now playing">
   <div class="np-bg" id="npBg" aria-hidden="true"></div>
   <div class="np-veil" aria-hidden="true"></div>
   <header class="np-head">
@@ -162,7 +164,7 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
       <p class="np-album" id="npAlbum" dir="auto"></p>
     </div>
     <div class="np-timeline">
-      <input type="range" class="seek big" id="npSeek" min="0" max="1000" value="0" aria-label="Seek">
+      <div id="seekHost" class="seek-host is-ring"></div>
       <div class="np-times"><span id="npCur">0:00</span><span id="npDur">0:00</span></div>
     </div>
     <div class="np-controls">

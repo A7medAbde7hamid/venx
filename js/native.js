@@ -29,6 +29,18 @@ export const native = {
     } catch { return 'prompt'; }
   },
 
+  async httpGet(url) {
+    if (!this.available()) return null;
+    const Http = cap()?.Plugins?.CapacitorHttp;
+    if (!Http) return null;
+    try {
+      const res = await Http.get({ url, headers: { Accept: 'text/html,application/json' }, connectTimeout: 12000, readTimeout: 12000 });
+      return { ok: res.status >= 200 && res.status < 400, status: res.status, data: typeof res.data === 'string' ? res.data : JSON.stringify(res.data) };
+    } catch (e) {
+      return { ok: false, status: 0, data: '' };
+    }
+  },
+
   async scan() {
     if (!this.available()) return [];
     try {

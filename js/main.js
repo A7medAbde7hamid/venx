@@ -4,6 +4,8 @@ import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, re
 import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFraction, seekTo, setVolume, toggleMute, setRate, setSleep, stopSleep, toggleShuffle, cycleRepeat, restoreQueue } from './player.js';
 import { $, $$, bus, toast, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
 import * as V from './views.js';
+import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-ui.js';
+import { seekUI } from './seek.js';
 import { native } from './native.js';
 
 const state = { route: { name: 'library' }, lastAccent: null, accentToken: 0 };
@@ -11,14 +13,26 @@ const state = { route: { name: 'library' }, lastAccent: null, accentToken: 0 };
 // ---------- theme ----------
 async function applyTheme() {
   const s = await getSettings();
-  const resolved = s.theme === 'system'
-    ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
-    : s.theme;
-  document.documentElement.dataset.theme = resolved;
+  let theme = s.theme || 'ink';
+  if (theme === 'system') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'porcelain' : 'ink';
+  if (theme === 'dark') theme = 'ink';
+  if (theme === 'light') theme = 'porcelain';
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.classList.toggle('light', theme === 'porcelain');
+  root.style.removeProperty('--a1');
+  root.style.removeProperty('--a2');
+  if (s.accentFromArt) {
+    root.dataset.accent = 'art';
+    accentForTrack(player.current);
+  } else {
+    root.dataset.accent = !s.accent || s.accent === 'auto' ? '' : s.accent;
+    applyAccent(null, { dark: theme !== 'porcelain' });
+  }
+  const np = document.getElementById('np');
+  if (np) np.dataset.layout = s.layout || 'cover';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', resolved === 'light' ? '#f2eee5' : '#08080b');
-  document.documentElement.dataset.accent = s.accentFromArt ? 'art' : 'fixed';
-  if (!s.accentFromArt) applyAccent(null, { dark: resolved === 'dark' });
+  if (meta) meta.setAttribute('content', theme === 'porcelain' ? '#f2eee5' : theme === 'amoled' ? '#000000' : theme === 'tide' ? '#06121a' : theme === 'dune' ? '#15100b' : '#08080b');
 }
 
 matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', async () => {
@@ -281,6 +295,9 @@ function wire() {
     else if (e.code === 'Slash' && !e.metaKey) { e.preventDefault(); location.hash = '#/search'; setTimeout(() => $('#searchInput')?.focus(), 120); }
   });
 
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#npLyrics [data-lyr="open"]')) openLyricsSheet();
+  });
   $('#npClose').addEventListener('click', closeNP);
   $('#pbMain').addEventListener('click', openNP);
   $('#npQueueBtn').addEventListener('click', V.openQueue);
@@ -422,6 +439,7 @@ async function handleAction(act, el) {
       V.renderSettings();
       break;
     }
+    case 'seek-chooser': seekUI.openChooser(); break;
     case 'speed-sheet': V.openSpeedSheet(); break;
     case 'sleep-sheet': V.openSleepSheet(); break;
     case 'forget-source': {
@@ -476,6 +494,8 @@ async function handleAction(act, el) {
 function wirePlayer() {
   bus.on('track', async (t) => {
     V.updateNowPlaying(t);
+    seekUI.mount();
+    refreshLyrics(t);
     accentForTrack(t);
     document.title = t ? `${t.title} · Venx` : 'Venx';
     if (t) recordPlay(t);
@@ -483,7 +503,7 @@ function wirePlayer() {
     if (V.viewState.vlist) V.viewState.vlist.draw(true);
   });
   bus.on('state', () => { V.syncButtons(); V.renderPlayerBar(); if (V.viewState.vlist) V.viewState.vlist.draw(true); });
-  bus.on('time', ({ t, d }) => V.updateTimes(t, d));
+  bus.on('time', ({ t, d }) => { V.updateTimes(t, d); lyricsTick(t); });
   bus.on('volume', (v) => {
     ['#pbVol', '#npVol'].forEach((sel) => {
       const el = $(sel);
@@ -514,7 +534,27 @@ async function loadDemo() {
       files.push(new File([blob], item.file.split('/').pop(), { type: 'audio/mpeg' }));
     }
     await importFiles(files, { label: 'Demo library' });
-  } catch (err) {
+    // Seed two lyric records so the lyrics surfaces are visible in the demo.
+    const { put } = await import('./lyrics.js');
+    const seeded = lib.tracks.slice().sort((a, b) => a.title.localeCompare(b.title));
+    if (seeded[0]) {
+      const lrc = `[00:00.00]Night bus, empty seats
+[00:04.00]The city breathing slow
+[00:09.50]Every window is a screen
+[00:14.00]And everybody knows
+[00:19.00]We ride until the morning
+[00:24.00]Until the streets go quiet
+[00:29.00]Hold the last light with me
+[00:34.00]Hold it for a while`;
+      await put({ id: seeded[0].id, state: 'synced', source: 'demo', lines: lrc.split('\n').map((l) => {
+        const m = l.match(/^\[(\d+):(\d+)\.(\d+)\](.*)$/);
+        return { t: Number(m[1]) * 60 + Number(m[2]) + Number('0.' + m[3]), text: m[4].trim() };
+      }), offset: 0, fetchedAt: Date.now() });
+    }
+    if (seeded[3]) {
+      const arabic = ['مدينة بتنادي', 'وأنا ماشي في الضلمة', 'أضواء بتلمع', 'على وشوش ناس غريبة', 'والصوت بيعلى', 'والليل بيسيب حكاية'];
+      await put({ id: seeded[3].id, state: 'plain', source: 'demo', plain: arabic.join(String.fromCharCode(10)), offset: 0, fetchedAt: Date.now() });
+    }  } catch (err) {
     console.warn('demo load failed', err);
     toast('Demo library unavailable');
   }
@@ -529,6 +569,10 @@ async function boot() {
   wire();
   wirePlayer();
   V.renderPlayerBar();
+  const qp = new URLSearchParams(location.search);
+  if (qp.get('seek')) { await setSettings({ seek: qp.get('seek') }); }
+  if (qp.get('theme')) { await setSettings({ theme: qp.get('theme') }); await applyTheme(); }
+  await seekUI.mount();
 
   const params = new URLSearchParams(location.search);
   if (params.get('demo') === '1' && !lib.tracks.length) await loadDemo();

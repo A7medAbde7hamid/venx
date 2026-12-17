@@ -69,7 +69,10 @@ export const db = {
 
 // ---- settings ------------------------------------------------------------
 export const DEFAULTS = {
-  theme: 'dark',            // dark | light | system
+  theme: 'ink',             // ink | amoled | porcelain | dune | tide | system
+  layout: 'cover',          // cover | console
+  seek: 'ring',             // ring | arc | wave | bar
+  accent: 'auto',           // auto | brass | rose | moss | ice | clay
   accentFromArt: true,
   volume: 1,
   rate: 1,
