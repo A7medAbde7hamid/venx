@@ -429,6 +429,7 @@ async function handleAction(act, el) {
   switch (act) {
     case 'import-folder': pickFolder(); break;
     case 'import-files': pickFiles(); break;
+    case 'cleanup': V.openCleanupSheet(); break;
     case 'import-menu': importMenu(); break;
     case 'sort-sheet': V.openSortSheet(); break;
     case 'play-list': {

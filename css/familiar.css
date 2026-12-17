@@ -325,3 +325,19 @@ body[data-scrolled="true"] .topbar{ background:var(--bg); }
 .ef-hit{ aspect-ratio:1; border-radius:10px; overflow:hidden; background:var(--glass); }
 .ef-hit img{ width:100%; height:100%; object-fit:cover; display:block; }
 .ef-hit.is-on{ outline:2px solid var(--accent); }
+
+/* ---------- folder naming ---------- */
+.opt.sm{ background:var(--glass); border:1px solid var(--line-strong); }
+.clean-list{ display:flex; flex-direction:column; gap:8px; padding:2px 16px 18px; }
+.clean-row{
+  display:flex; align-items:center; gap:12px; width:100%; text-align:start;
+  padding:14px 14px; border-radius:14px; background:var(--glass); border:1px solid var(--line-strong);
+}
+.clean-row:active{ transform:scale(.99); }
+.clean-meta{ display:flex; flex-direction:column; gap:3px; flex:1; min-width:0; }
+.clean-meta b{ font-size:14.5px; font-weight:600; }
+.clean-meta span{ font-size:12px; color:var(--muted); }
+.clean-row .ico{ width:16px; height:16px; color:var(--muted); flex:none; }
+/* a mixed-script list stays scannable: every row starts at the same edge */
+.clean-meta b, .clean-meta span{ text-align:left; }
+.ef-in{ text-align:start; }

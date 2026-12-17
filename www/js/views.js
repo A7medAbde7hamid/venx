@@ -476,6 +476,9 @@ export async function renderSettings() {
           <svg class="ico"><use href="#i-folder-plus"/></svg>
           <span class="set-row-text"><b>${esc(src.name)}</b><span>${src.kind === 'native' ? 'Android media library' : src.kind === 'dir' ? 'Connected folder' : 'Picked files'}</span></span>
           <span class="val">Remove</span></button>`).join('')}
+        <button class="set-row" data-act="cleanup"><svg class="ico"><use href="#i-spark"/></svg>
+          <span class="set-row-text"><b>Name untagged folders</b><span>${lib.tracks.filter((t) => !t.album).length.toLocaleString()} tracks have no album name yet</span></span>
+          <span class="val">Open</span></button>
         <button class="set-row" data-act="import-folder"><svg class="ico"><use href="#i-folder-plus"/></svg>
           <span class="set-row-text"><b>Add a folder</b><span>Point Venx at another folder</span></span></button>
         <button class="set-row" data-act="import-files"><svg class="ico"><use href="#i-upload"/></svg>
@@ -873,6 +876,10 @@ export function openEditInfo(track) {
           if (player.current) { renderPlayerBar(); syncButtons(); }
         }
       });
+      body.querySelector('#efAlbum')?.addEventListener('input', (e) => {
+        const label = body.querySelector('.ef-check span');
+        if (label) label.textContent = `Apply to the whole album (${e.target.value.trim() || albumTitleOf(track)})`;
+      });
       body.querySelector('#efFile')?.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -889,6 +896,81 @@ export function openEditInfo(track) {
         body.querySelector('#efCover').innerHTML = `<span class="track-art art-box"><img src="${esc(item.url)}" alt=""></span>`;
         pendingCover = await coverBlobFromUrl(item.url);
         if (!pendingCover) toast('That cover could not be downloaded');
+      });
+    },
+  });
+}
+
+
+// ---------- naming untagged folders, one group at a time ----------
+export function openCleanupSheet() {
+  const groups = folders()
+    .map((g) => {
+      const untagged = g.tracks.filter((t) => !t.album).length;
+      return { key: g.key, name: folderName(g.tracks[0]) || g.folder || 'Unknown folder', tracks: g.tracks, untagged };
+    })
+    .filter((g) => g.untagged > 0)
+    .sort((a, b) => b.untagged - a.untagged);
+
+  if (!groups.length) {
+    openSheet({
+      title: 'Nothing to name',
+      body: '<p class="ef-note" style="padding:0 16px 18px">Every track already has an album name. Use Edit info on any track to change one.</p>',
+    });
+    return;
+  }
+
+  openSheet({
+    title: 'Name untagged folders',
+    body: `<p class="ef-note" style="padding:2px 16px 8px">These folders have no album name. Name one and every track inside it gets that name at once.</p>
+      <div class="clean-list">
+        ${groups.map((g) => `<button class="clean-row" data-clean="${esc(g.key)}">
+          <span class="clean-meta">
+            <b dir="auto">${esc(g.name)}</b>
+            <span>${fmtCount(g.tracks.length, 'track')} · ${g.untagged} without a name</span>
+          </span>
+          <svg class="ico"><use href="#i-chevron-right"/></svg>
+        </button>`).join('')}
+      </div>`,
+    onMount: (body) => {
+      body.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-clean]');
+        if (!row) return;
+        const g = groups.find((x) => x.key === row.dataset.clean);
+        if (g) openFolderNamer(g);
+      });
+    },
+  });
+}
+
+function openFolderNamer(group) {
+  const ids = group.tracks.map((t) => t.id);
+  const guessArtist = group.tracks.map((t) => t.artist).find((a) => a && a !== 'Unknown artist') || '';
+  openSheet({
+    title: group.name,
+    body: `
+      <div class="edit-form">
+        <label class="ef"><span>Album name</span>
+          <input class="ef-in" id="fnAlbum" value="${esc(group.name)}" dir="auto" autocapitalize="words" spellcheck="false"></label>
+        <label class="ef"><span>Artist</span>
+          <input class="ef-in" id="fnArtist" value="${esc(guessArtist)}" placeholder="Artist" dir="auto" autocapitalize="words" spellcheck="false"></label>
+        <p class="ef-note">${fmtCount(group.tracks.length, 'track')} will get this album name. Nothing is written into the files.</p>
+        <div class="ef-actions">
+          <button class="btn-ghost" data-fn="back">Back</button>
+          <button class="btn-primary" data-fn="save">Save</button>
+        </div>
+      </div>`,
+    onMount: (body) => {
+      body.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-fn]');
+        if (!btn) return;
+        if (btn.dataset.fn === 'back') { openCleanupSheet(); return; }
+        const album = body.querySelector('#fnAlbum')?.value.trim() || group.name;
+        const artist = body.querySelector('#fnArtist')?.value.trim() || 'Unknown artist';
+        const n = await updateTrackInfo(ids, { album, artist, albumArtist: artist }, { wholeAlbum: false });
+        toast(n > 1 ? `Named ${n} tracks` : 'Named 1 track');
+        if (player.current) { renderPlayerBar(); syncButtons(); }
+        openCleanupSheet();
       });
     },
   });
