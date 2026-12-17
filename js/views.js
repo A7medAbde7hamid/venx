@@ -113,9 +113,47 @@ export class VirtualList {
     if (!force && start === this.start && end === this.end) return;
     this.start = start; this.end = end;
     const slice = this.items.slice(start, end);
-    mount.innerHTML = `<div style="height:${start * this.rowH}px"></div>${slice.map((t, i) => this.render(t, start + i)).join('')}`;
+    // reserve the whole list height, so a jump to a letter can actually reach it
+    const bottom = Math.max(0, (this.items.length - end) * this.rowH);
+    mount.innerHTML = `<div style="height:${start * this.rowH}px"></div>${slice.map((t, i) => this.render(t, start + i)).join('')}<div style="height:${bottom}px"></div>`;
     hydrateArt(mount);
   }
+}
+
+// ---------- letter rail ----------
+function azEntries(items, keyOf) {
+  const out = [];
+  let last = '';
+  items.forEach((it, i) => {
+    const ch = String(keyOf(it) || '').trim().charAt(0);
+    const letter = ch ? ch.toUpperCase() : '#';
+    if (letter !== last) { out.push({ letter, index: i }); last = letter; }
+  });
+  return out;
+}
+
+function azRail(entries) {
+  if (entries.length < 4) return '';
+  return `<div class="az-rail">${entries
+    .map((e) => `<button data-az="${e.index}" aria-label="${esc(e.letter)}">${esc(e.letter)}</button>`)
+    .join('')}</div>`;
+}
+
+function wireAzRail(root, mountEl, rowH = 61) {
+  const rail = root.querySelector('.az-rail');
+  if (!rail || !mountEl) return;
+  const jump = (btn) => {
+    const mount = mountEl;
+    const i = Number(btn.dataset.az);
+    if (!Number.isFinite(i)) return;
+    const top = mount.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: Math.max(0, top + i * rowH - 10), behavior: 'auto' });
+    rail.querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === btn));
+  };
+  rail.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-az]');
+    if (btn) jump(btn);
+  });
 }
 
 // ---------- library ----------
@@ -198,6 +236,10 @@ export async function renderLibrary() {
   if (viewState.vlist) viewState.vlist.destroy();
   viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
   viewState.vlist.set(list);
+  if (list.length > 40) {
+    view.insertAdjacentHTML('beforeend', azRail(azEntries(list, (t) => t.title)));
+    wireAzRail(view, mount);
+  }
 }
 
 function onboarding() {

@@ -341,3 +341,25 @@ body[data-scrolled="true"] .topbar{ background:var(--bg); }
 /* a mixed-script list stays scannable: every row starts at the same edge */
 .clean-meta b, .clean-meta span{ text-align:left; }
 .ef-in{ text-align:start; }
+
+/* ---------- letter rail ---------- */
+.az-rail{
+  position:fixed; right:2px;
+  top:calc(50% - 40px); transform:translateY(-50%);
+  z-index:20; display:flex; flex-direction:column; gap:0;
+  padding:5px 2px; border-radius:12px;
+  max-height:58vh;
+}
+body:has(.az-rail) .track-end{ margin-right:16px; }
+.az-rail button{
+  width:20px; height:clamp(13px,1.7vh,17px); font-size:clamp(8.5px,1.1vh,10px); font-weight:600; line-height:16px;
+  color:var(--muted); text-align:center; border-radius:5px;
+}
+.az-rail button.is-on{ color:var(--accent); }
+.az-rail:active{ background:var(--glass); }
+
+/* ---------- denser artwork grids ---------- */
+.grid-albums{ grid-template-columns:repeat(auto-fill,minmax(102px,1fr)); gap:16px 8px; margin-top:14px; }
+.grid-albums .card-title{ font-size:12.5px; margin-top:6px; }
+.grid-albums .card-sub{ font-size:11px; margin-top:1px; }
+.grid-albums .card.round .card-art{ border-radius:50%; }
