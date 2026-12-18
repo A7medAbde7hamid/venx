@@ -10,6 +10,29 @@ import { searchCatalog, searchArchive, archiveFileUrl, playPreview, stopPreview,
 import { seekUI } from './seek.js';
 import { native } from './native.js';
 
+
+// A card that is only partly in the frame shows its cover and nothing else: half
+// a word in the gutter reads as a broken row, a picture peeking in reads as
+// "there is more this way".
+export function wireRailPeek(root = document) {
+  const rails = root.querySelectorAll('.scroller');
+  rails.forEach((rail) => {
+    const mark = () => {
+      const r = rail.getBoundingClientRect();
+      rail.querySelectorAll(':scope > .card').forEach((card) => {
+        const c = card.getBoundingClientRect();
+        const fully = c.left >= r.left - 1 && c.right <= r.right + 1;
+        card.classList.toggle('is-peek', !fully);
+      });
+    };
+    mark();
+    if (!rail._peekBound) {
+      rail.addEventListener('scroll', mark, { passive: true });
+      rail._peekBound = true;
+    }
+  });
+}
+
 export const viewState = {
   selectMode: false,
   selected: new Set(),
@@ -233,12 +256,14 @@ export async function renderLibrary() {
     const list = albums();
     view.innerHTML = `${head}<div class="grid-albums stagger">${list.map((a, i) => `<div style="--i:${Math.min(i, 10)}">${albumCard(a)}</div>`).join('')}</div>`;
     hydrateArt(view);
+    wireRailPeek(view);
     return;
   }
   if (s.view === 'artists') {
     const list = artists();
     view.innerHTML = `${head}<div class="grid-albums stagger">${list.map((a, i) => `<div style="--i:${Math.min(i, 10)}">${artistCard(a)}</div>`).join('')}</div>`;
     hydrateArt(view);
+    wireRailPeek(view);
     return;
   }
   if (s.view === 'genres') {
@@ -258,6 +283,7 @@ export async function renderLibrary() {
       <span class="track-end"><svg class="ico chev" style="width:16px;height:16px;opacity:.5"><use href="#i-chevron-right"/></svg></span>
     </div>`).join('')}</div>`;
     hydrateArt(view);
+    wireRailPeek(view);
     return;
   }
   if (s.view === 'folders') {
@@ -275,6 +301,7 @@ export async function renderLibrary() {
       <span class="track-end"><svg class="ico chev" style="width:16px;height:16px;opacity:.5"><use href="#i-chevron-right"/></svg></span>
     </div>`).join('')}</div>`;
     hydrateArt(view);
+    wireRailPeek(view);
     return;
   }
 
@@ -741,7 +768,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.41</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.42</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>

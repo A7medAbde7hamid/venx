@@ -16,6 +16,13 @@
 - Direct link download into the library.
 
 ## Unreleased
+- Mixes built from real plays: most played (two plays or more), new this week
+  (seven days, hidden when thin), forgotten, more like what is playing, and the
+  daily shuffle.
+- A track as a story image, drawn on a canvas and handed to the share sheet.
+- One rail rule for every sideways row, with the fade on the side that has more
+  in the current reading direction.
+
 - Backup and restore: the tags, favourites, covers, playlists and settings, as a
   file. The audio is never touched.
 - Duplicate detection: same title, artist and length; keep the copy that carries

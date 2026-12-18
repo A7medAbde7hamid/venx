@@ -419,8 +419,8 @@ body:has(.az-rail) .track-end{ margin-right:16px; }
    gutter, but its first and last card sit inside the gutter, in either reading
    direction, so nothing is ever sliced at the screen edge. */
 .scroller{
-  margin:0 calc(var(--pad) * -1);
-  padding:2px var(--pad) 8px;
+  margin:0;
+  padding:2px 0 8px;
   scroll-padding-inline:var(--pad);
 }
 .scroller > *{ scroll-snap-align:start; }
@@ -813,3 +813,7 @@ html[dir="rtl"] .scroller{
   -webkit-mask-image:linear-gradient(to left, #000 0, #000 calc(100% - 30px), transparent 100%);
   mask-image:linear-gradient(to left, #000 0, #000 calc(100% - 30px), transparent 100%);
 }
+
+/* a peeking card keeps its picture and loses its words */
+.scroller > .card.is-peek .card-title,
+.scroller > .card.is-peek .card-sub{ visibility:hidden; }

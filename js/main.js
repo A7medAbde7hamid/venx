@@ -134,6 +134,7 @@ async function render(opts = {}) {
     window.scrollTo({ top: 0 });
   }
   hydrateArt($('#view'));
+  try { V.wireRailPeek($('#view')); } catch { /* a peeking card is cosmetic */ }
   await renderSidebarPlaylists();
 }
 
@@ -177,11 +178,7 @@ async function pickFolder() {
   if (native.available()) {
     toast(t('tScanning'));
     await importNativeLibrary();
-    try {
-    const { resumeIfUnfinished } = await import('./loudjob.js');
-    resumeIfUnfinished().catch(() => {});
-  } catch { /* a background job must never block startup */ }
-  await render();
+    await render();
     return;
   }
   if (window.showDirectoryPicker) {
@@ -920,6 +917,10 @@ async function loadDemo() {
 
 // ---------- boot ----------
 async function boot() {
+  try {
+    const { resumeIfUnfinished } = await import('./loudjob.js');
+    resumeIfUnfinished().catch(() => {});
+  } catch { /* a background job must never block startup */ }
   document.documentElement.classList.toggle('native', native.available());
   await openDB();
   await initLang();
