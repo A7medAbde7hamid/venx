@@ -542,11 +542,12 @@ async function handleAction(act, el) {
       const upLine = !up || up.verdict === 'first'
         ? 'Library after upgrade: first run recorded, nothing to compare yet'
         : up.verdict === 'kept'
-          ? `Library survived the upgrade: ${up.after.tracks} tracks, ${up.after.covers} covers, ${up.after.timedLyrics} timed lyric sets`
+          ? `Library survived the upgrade: ${up.after.tracks} tracks, ${up.after.covers} covers, ${up.after.timedLyrics} timed lyric ${up.after.timedLyrics === 1 ? 'set' : 'sets'}`
           : `Library LOST data in the upgrade: ${up.dropped.join(', ')}`;
       const play = sum.play;
+      const n = (c, one, many) => `${c} ${c === 1 ? one : many}`;
       const playLine = play.pauses || play.resumes
-        ? `Pause and resume: ${play.pauses} pauses, ${play.resumes} resumes, ${play.backgrounds} background switches${play.worstDrift != null ? `, worst position drift ${play.worstDrift.toFixed(1)}s` : ''}`
+        ? `Pause and resume: ${n(play.pauses, 'pause', 'pauses')}, ${n(play.resumes, 'resume', 'resumes')}, ${n(play.backgrounds, 'background switch', 'background switches')}${play.worstDrift != null ? `, worst position drift ${play.worstDrift.toFixed(1)}s` : ''}`
         : 'Pause and resume: nothing recorded yet, play something and pause it';
       const eqs = sum.eq;
       const eqLine = eqs.applied || eqs.refused
