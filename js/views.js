@@ -735,8 +735,40 @@ function loudLine() {
   return `${measured}/${total} (${pct}%)`;
 }
 
+export async function openFillTagsSheet() {
+  const { proposeTagFills, applyTagFills } = await import('./library.js');
+  const proposals = proposeTagFills();
+  if (!proposals.length) { toast(t('fillTagsNone')); return; }
+  const sample = proposals.slice(0, 6).map((p) => {
+    const tr = lib.byId.get(p.id);
+    return `<div class="dup-row"><div class="dup-text"><b dir="auto">${esc(tr?.title || '')}</b>
+      <span dir="auto">${esc(Object.entries(p.patch).map(([k, v]) => `${k}: ${v}`).join(' · '))}</span></div></div>`;
+  }).join('');
+  openSheet({
+    title: t('fillTags'),
+    body: `<p class="dup-safe">${esc(t('fillTagsCount')(proposals.length))}</p>
+      <p class="dup-safe">${esc(t('fillTagsSafety'))}</p>
+      <div class="dup-list">${sample}</div>
+      <button class="btn btn-primary" id="fillGo" style="width:100%;height:46px;margin-top:14px">${esc(t('fillTagsGo')(proposals.length))}</button>`,
+    onMount: (host) => {
+      host.querySelector('#fillGo')?.addEventListener('click', async () => {
+        const n = await applyTagFills(proposals);
+        closeSheet();
+        toast(t('fillTagsDone')(n), 5000);
+        await render();
+      });
+    },
+  });
+}
+
 export async function renderSettings() {
   const view = $('#view');
+  let tagUndoLine = '';
+  try {
+    const { tagUndoState } = await import('./library.js');
+    const u = await tagUndoState();
+    if (u) tagUndoLine = t('undoTagsLine')(u.items.length);
+  } catch { /* no undo is fine */ }
   // Paint at once. A tab that waits on three reads before it shows anything
   // looks broken whenever one of them is slow, and on a large library it is.
   view.innerHTML = `<div class="set-group"><h3>${t('appearance')}</h3>
@@ -820,6 +852,14 @@ export async function renderSettings() {
           <span class="set-row-text"><b>${t('analyseAudio')}</b><span id="loudProgress">${esc(loudLine(s))}</span></span>
           <span class="switch ${s.analyseRunning ? 'is-on' : ''}"></span>
         </button>
+        <button class="set-row" data-act="fill-tags">
+          <svg class="ico"><use href="#i-note"/></svg>
+          <span class="set-row-text"><b>${t('fillTags')}</b><span>${t('fillTagsHint')}</span></span>
+        </button>
+        <button class="set-row" data-act="undo-tags" ${tagUndoLine ? '' : 'hidden'}>
+          <svg class="ico"><use href="#i-refresh"/></svg>
+          <span class="set-row-text"><b>${t('undoTags')}</b><span>${tagUndoLine || ''}</span></span>
+        </button>
         <button class="set-row" data-act="refresh-library">
           <svg class="ico"><use href="#i-library"/></svg>
           <span class="set-row-text"><b>${t('refreshLib')}</b><span>${t('refreshLibHint')}</span></span>
@@ -882,7 +922,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.78</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.79</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>

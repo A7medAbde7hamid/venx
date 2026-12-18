@@ -727,6 +727,14 @@ async function handleAction(act, el) {
       }).catch(() => {});
       break;
     }
+    case 'fill-tags': { await V.openFillTagsSheet(); break; }
+    case 'undo-tags': {
+      const { undoTags } = await import('./library.js');
+      const n = await undoTags();
+      toast(t('undoTagsDone')(n), 4000);
+      await render();
+      break;
+    }
     case 'refresh-library': {
       toast(t('refreshLib'), 2000);
       const { refreshLibrary } = await import('./library.js');

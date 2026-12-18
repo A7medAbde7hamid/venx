@@ -942,6 +942,109 @@ export async function backfillArt() {
 }
 
 
+// ---------- filling blanks from folder and file names ----------
+// Most of this library is untagged, and the names on disk already say what the
+// tags would: "Artist/Album/03 - Title.mp3". This proposes values for fields that
+// are EMPTY and nothing else - a tag that is there is never touched, because the
+// person's own tags are the truth and this is only a guess about blanks.
+const GENERIC_DIR = /^(music|musics|download|downloads|telegram|whatsapp|audio|songs|song|recordings?|voice|dcim|storage|emulated|0|sdcard|android|media|movies|podcasts|untagged|unknown|misc|other|new folder|tracks|albums?)$/i;
+
+function blank(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s || /^<unknown>$/i.test(s) || s === '0') return true;
+  return /^\d{1,3}$/.test(s);          // a title that is only a track number
+}
+
+function cleanName(name) {
+  return String(name || '')
+    .replace(/\.[a-z0-9]{2,4}$/i, '')
+    .replace(/_+/g, ' ')
+    .replace(/^\s*\d{1,3}\s*[-.·)]\s*/, '')
+    .replace(/^\s*\d{1,3}\s+/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+export function proposeTagFills() {
+  const out = [];
+  for (const t of lib.tracks) {
+    const parts = String(t.relPath || t.folder || '').split('/').filter(Boolean);
+    const fileName = parts.length ? parts[parts.length - 1] : (t.name || '');
+    const dirs = parts.slice(0, -1).filter((d) => !GENERIC_DIR.test(d));
+    const parent = dirs[dirs.length - 1] || '';
+    const grand = dirs[dirs.length - 2] || '';
+    const patch = {};
+    if (blank(t.title)) {
+      const guess = cleanName(fileName);
+      if (guess && !/^\d{1,3}$/.test(guess)) patch.title = guess;
+    }
+    // Two meaningful folders means Artist/Album; one means the folder is the
+    // artist and there is no album to name.
+    if (blank(t.artist)) {
+      if (grand) patch.artist = grand;
+      else if (parent) patch.artist = parent;
+    }
+    if (blank(t.album) && parent) patch.album = parent;
+    if (Object.keys(patch).length) out.push({ id: t.id, patch });
+  }
+  return out;
+}
+
+export async function applyTagFills(proposals) {
+  const undo = [];
+  const touched = [];
+  for (const p of proposals || []) {
+    const t = lib.byId.get(p.id);
+    if (!t) continue;
+    const before = {};
+    let changed = false;
+    for (const [k, v] of Object.entries(p.patch || {})) {
+      if (!blank(t[k])) continue;            // never overwrite something real
+      before[k] = t[k] === undefined ? null : t[k];
+      t[k] = v;
+      changed = true;
+    }
+    if (!changed) continue;
+    if (t.artist) t.artistKey = String(t.artist).toLowerCase();
+    t.albumKey = albumKeyOf(t);
+    t.hay = normaliseArabic(`${t.title} ${t.artist} ${t.album} ${t.folder || ''}`);
+    t.hayV = 2;
+    undo.push({ id: t.id, before });
+    touched.push(t);
+  }
+  if (touched.length) {
+    await saveTracks(touched);
+    await setMeta('tagUndo', { at: Date.now(), items: undo });
+  }
+  bus.emit('library', lib);
+  return touched.length;
+}
+
+export async function tagUndoState() {
+  const u = await getMeta('tagUndo');
+  return u && u.items?.length ? u : null;
+}
+
+export async function undoTags() {
+  const u = await getMeta('tagUndo');
+  if (!u || !u.items?.length) return 0;
+  const touched = [];
+  for (const item of u.items) {
+    const t = lib.byId.get(item.id);
+    if (!t) continue;
+    for (const [k, v] of Object.entries(item.before || {})) t[k] = v === null ? '' : v;
+    t.artistKey = String(t.artist || '').toLowerCase();
+    t.albumKey = albumKeyOf(t);
+    t.hay = normaliseArabic(`${t.title} ${t.artist} ${t.album} ${t.folder || ''}`);
+    t.hayV = 2;
+    touched.push(t);
+  }
+  if (touched.length) await saveTracks(touched);
+  await setMeta('tagUndo', null);
+  bus.emit('library', lib);
+  return touched.length;
+}
+
 // ---------- editing what a file says about itself ----------
 // Nothing here touches the file on disk: Venx keeps its own names, so an edit
 // survives a rescan and works for files that have no tags at all.
