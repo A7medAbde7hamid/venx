@@ -328,6 +328,17 @@ function wire() {
   $('#npClose').addEventListener('click', closeNP);
   $('#pbMain').addEventListener('click', openNP);
   $('#npMore').addEventListener('click', () => V.openNpMoreSheet());
+  $('#pbQueue').addEventListener('click', V.openQueue);
+  $('#npPlay').addEventListener('click', toggle);
+  $('#pbPlay').addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+  $('#npNext').addEventListener('click', () => next());
+  $('#pbNext').addEventListener('click', (e) => { e.stopPropagation(); next(); });
+  $('#npPrev').addEventListener('click', () => prev());
+  $('#pbPrev').addEventListener('click', (e) => { e.stopPropagation(); prev(); });
+  $('#npShuffle').addEventListener('click', toggleShuffle);
+  $('#pbShuffle').addEventListener('click', toggleShuffle);
+  $('#npRepeat').addEventListener('click', cycleRepeat);
+  $('#pbRepeat').addEventListener('click', cycleRepeat);
   $('#npLike').addEventListener('click', async () => { if (player.current) { await toggleFavourite(player.current.id); V.syncButtons(); V.renderPlayerBar(); } });
   $('#pbLike').addEventListener('click', async () => { if (player.current) { await toggleFavourite(player.current.id); V.syncButtons(); V.renderPlayerBar(); } });
 
