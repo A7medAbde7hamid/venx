@@ -15,6 +15,14 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.46
+- Folders are a two-column grid of picture tiles: cover or mosaic filling the
+  tile, name and count over a scrim, parent kept for same-named folders.
+- The recordings filter also recognises Voice Recorder and Voice Memos folders
+  and "New Recording N" file names, without touching a song called "Call Me".
+- Device check states the language, how many recordings are hidden, and names
+  the folders it treated as recordings.
+
 ## 0.2.43
 - A peeking card in a sideways row shows its cover and no words, recomputed on
   render and scroll; rails clip at the page gutter.
