@@ -1065,7 +1065,10 @@ export async function openEqualizerSheet() {
       const state = { enabled: eq.enabled, bands: bands.slice(), preset: eq.preset || 'flat' };
       const apply = async () => {
         await setSettings({ eq: state });
-        if (native.available()) await native.setEqualizer(state.enabled, state.bands);
+        if (native.available()) {
+          const res = await native.setEqualizer(state.enabled, state.bands);
+          import('./diag.js').then((d) => d.equalizer(res)).catch(() => {});
+        }
       };
       const paint = () => {
         state.bands.forEach((v, i) => {

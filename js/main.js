@@ -536,9 +536,30 @@ async function handleAction(act, el) {
         withoutCover: lib.tracks.length - withCover,
         sources: lib.sources.map((x) => `${x.kind}:${x.name}`),
       };
+      const diag = await import('./diag.js');
+      const sum = diag.summary();
+      const up = sum.upgrade;
+      const upLine = !up || up.verdict === 'first'
+        ? 'Library after upgrade: first run recorded, nothing to compare yet'
+        : up.verdict === 'kept'
+          ? `Library survived the upgrade: ${up.after.tracks} tracks, ${up.after.covers} covers, ${up.after.timedLyrics} timed lyric sets`
+          : `Library LOST data in the upgrade: ${up.dropped.join(', ')}`;
+      const play = sum.play;
+      const playLine = play.pauses || play.resumes
+        ? `Pause and resume: ${play.pauses} pauses, ${play.resumes} resumes, ${play.backgrounds} background switches${play.worstDrift != null ? `, worst position drift ${play.worstDrift.toFixed(1)}s` : ''}`
+        : 'Pause and resume: nothing recorded yet, play something and pause it';
+      const eqs = sum.eq;
+      const eqLine = eqs.applied || eqs.refused
+        ? `Equaliser: ${eqs.applied} applied, ${eqs.refused} refused by the phone${eqs.last && !eqs.last.ok && eqs.last.error ? ` (${eqs.last.error})` : ''}`
+        : 'Equaliser: not tried yet';
       openSheet({
         title: 'Device check',
-        body: `<pre class="diag">${esc(JSON.stringify({ ...d, library: health, lastPlaybackError: player.lastError || null }, null, 2))}</pre>
+        body: `<div class="diag-lines">
+            <p>${esc(upLine)}</p>
+            <p>${esc(playLine)}</p>
+            <p>${esc(eqLine)}</p>
+          </div>
+          <pre class="diag">${esc(JSON.stringify({ ...d, library: health, checks: sum, lastPlaybackError: player.lastError || null }, null, 2))}</pre>
           <div style="padding:0 16px 14px;color:var(--muted);font-size:12px;line-height:1.5">
           If a scan finds nothing, mediaRows tells us whether Android itself has indexed any audio.
           withCover says how many of your files carry a cover we could read.</div>`,
@@ -652,6 +673,12 @@ async function boot() {
 
   // Re-ask for folder access on the first gesture: a stored handle needs one
   // user activation to come back to life after a reload.
+  document.addEventListener('visibilitychange', () => {
+    import('./diag.js').then((d) => {
+      d.playback(document.hidden ? 'hidden' : 'visible', { pos: player._pos || 0, playing: player.playing, native: native.available() });
+    }).catch(() => {});
+  });
+
   const perm = await permissionState();
   if (perm === 'prompt') {
     const once = async () => {
@@ -660,6 +687,10 @@ async function boot() {
     };
     document.addEventListener('pointerdown', once, { once: true });
   }
+
+  // after the library and any first-run import have settled, record what this
+  // install holds so the next launch can prove an upgrade kept it
+  setTimeout(() => { import('./diag.js').then((d) => d.checkUpgrade()).catch(() => {}); }, 2500);
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('sw', e));

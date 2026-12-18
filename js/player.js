@@ -250,15 +250,24 @@ export async function applyEqualizer() {
   if (!eq) return;
   const { native } = await import('./native.js');
   if (!native.available()) return;
-  await native.setEqualizer(!!eq.enabled, eq.bands || [0, 0, 0, 0, 0]);
+  const res = await native.setEqualizer(!!eq.enabled, eq.bands || [0, 0, 0, 0, 0]);
+  import('./diag.js').then((d) => d.equalizer(res)).catch(() => {});
 }
 
 export function toggle() { if (player.playing) pause(); else play(); }
 export function play() {
+  const expect = player._pausedAt ?? 0;
+  import('./diag.js').then((d) => {
+    d.playback('resume', { pos: Math.round(position() * 10) / 10, expect, native: isNative(), track: player.current?.title || '' });
+  }).catch(() => {});
   if (isNative()) { native.play(); player.playing = true; syncPlayState(); return; }
   audio().play().catch(() => {});
 }
 export function pause() {
+  player._pausedAt = Math.round(position() * 10) / 10;
+  import('./diag.js').then((d) => {
+    d.playback('pause', { pos: player._pausedAt, native: isNative(), track: player.current?.title || '' });
+  }).catch(() => {});
   if (isNative()) { native.pause(); player.playing = false; syncPlayState(); return; }
   audio().pause();
 }
