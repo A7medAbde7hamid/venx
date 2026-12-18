@@ -24,6 +24,16 @@ export const native = {
     }
   },
 
+  async analyseLoudness(path, maxSeconds = 25) {
+    if (!this.available()) return { ok: false, error: 'Not running on Android' };
+    try {
+      const res = await plugin().analyseLoudness({ path, maxSeconds });
+      return res || { ok: false };
+    } catch (e) {
+      return { ok: false, error: String(e?.message || e) };
+    }
+  },
+
   async requestPermission() {
     if (!this.available()) return { ok: false, message: 'Not running on Android' };
     try {

@@ -9,6 +9,9 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.MediaCodec;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
 import android.media.audiofx.Equalizer;
 import android.net.Uri;
@@ -728,6 +731,93 @@ public class VenxMediaPlugin extends Plugin {
     // ---------------- equaliser ----------------
     // An Android audio effect bound to the player's session. Everything here is
     // optional: a phone that refuses the effect still plays, it just sounds flat.
+
+    // Loudness of a file, measured by decoding a slice of it. This is what makes
+    // normalisation honest: the number comes from the audio, not from a tag the
+    // file probably does not carry. Runs on a worker thread with a hard ceiling,
+    // so a bad file costs one skipped track and never the app.
+    @PluginMethod
+    public void analyseLoudness(PluginCall call) {
+        final String path = call.getString("path", "");
+        final double maxSeconds = call.getDouble("maxSeconds", 25d);
+        if (path == null || path.isEmpty()) { call.reject("no path"); return; }
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            MediaExtractor ex = new MediaExtractor();
+            MediaCodec codec = null;
+            try {
+                if (path.startsWith("content://")) ex.setDataSource(getContext(), android.net.Uri.parse(path), null);
+                else ex.setDataSource(path);
+                int track = -1;
+                for (int i = 0; i < ex.getTrackCount(); i++) {
+                    String mime = ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME);
+                    if (mime != null && mime.startsWith("audio/")) { track = i; break; }
+                }
+                if (track < 0) { ret.put("ok", false); ret.put("error", "no audio track"); call.resolve(ret); return; }
+                MediaFormat fmt = ex.getTrackFormat(track);
+                ex.selectTrack(track);
+                String mime = fmt.getString(MediaFormat.KEY_MIME);
+                codec = MediaCodec.createDecoderByType(mime);
+                codec.configure(fmt, null, null, 0);
+                codec.start();
+
+                MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+                long deadline = System.currentTimeMillis() + (long) (maxSeconds * 1000);
+                double sumSq = 0;
+                long samples = 0;
+                boolean inputDone = false;
+                int channels = fmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT) ? fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT) : 2;
+                while (System.currentTimeMillis() < deadline) {
+                    if (!inputDone) {
+                        int in = codec.dequeueInputBuffer(2000);
+                        if (in >= 0) {
+                            java.nio.ByteBuffer buf = codec.getInputBuffer(in);
+                            int size = ex.readSampleData(buf, 0);
+                            if (size < 0) {
+                                codec.queueInputBuffer(in, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                                inputDone = true;
+                            } else {
+                                codec.queueInputBuffer(in, 0, size, ex.getSampleTime(), 0);
+                                ex.advance();
+                            }
+                        }
+                    }
+                    int out = codec.dequeueOutputBuffer(info, 2000);
+                    if (out >= 0) {
+                        java.nio.ByteBuffer buf = codec.getOutputBuffer(out);
+                        if (buf != null && info.size > 0) {
+                            buf.position(info.offset);
+                            java.nio.ShortBuffer pcm = buf.order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer();
+                            int n = pcm.remaining();
+                            for (int i = 0; i < n; i++) {
+                                double v = pcm.get(i) / 32768.0;
+                                sumSq += v * v;
+                            }
+                            samples += n;
+                        }
+                        codec.releaseOutputBuffer(out, false);
+                        if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
+                    }
+                    if (inputDone && samples > 0 && out < 0) break;
+                }
+                if (samples < 1000) { ret.put("ok", false); ret.put("error", "too little audio"); call.resolve(ret); return; }
+                double rms = Math.sqrt(sumSq / samples);
+                double db = 20 * Math.log10(Math.max(rms, 1e-6));
+                ret.put("ok", true);
+                ret.put("db", Math.round(db * 10) / 10.0);
+                ret.put("samples", samples);
+                ret.put("channels", channels);
+            } catch (Throwable t) {
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+            } finally {
+                try { if (codec != null) { codec.stop(); codec.release(); } } catch (Throwable ignored) {}
+                try { ex.release(); } catch (Throwable ignored) {}
+            }
+            call.resolve(ret);
+        }).start();
+    }
+
     @PluginMethod
     public void equalizerInfo(PluginCall call) {
         onMain(() -> {

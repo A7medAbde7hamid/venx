@@ -852,6 +852,26 @@ export async function fillMissingCovers({ limit = 25, onProgress = null } = {}) 
 }
 
 // Undo: forget every cover that came from a lookup, leave the rest alone.
+// Measure the loudness of tracks that have not been measured yet. The number is
+// written onto the track so it is paid for once, not on every play.
+export async function analyseLoudness({ limit = 20, onProgress = null } = {}) {
+  const todo = lib.tracks.filter((t) => typeof t.loudDb !== 'number').slice(0, limit);
+  let done = 0; let failed = 0;
+  for (const t of todo) {
+    const res = await native.analyseLoudness(t.uri || t.relPath || t.name);
+    if (res?.ok && typeof res.db === 'number') {
+      t.loudDb = res.db;
+      t.loudSource = 'measured';
+      await saveTracks([t]);
+      done++;
+    } else { failed++; }
+    if (onProgress) onProgress({ done, failed, total: todo.length });
+  }
+  const remaining = lib.tracks.filter((t) => typeof t.loudDb !== 'number').length;
+  bus.emit('library', lib);
+  return { done, failed, remaining };
+}
+
 export async function clearLookupCovers() {
   const targets = lib.tracks.filter((t) => t.artSource === 'lookup');
   for (const t of targets) { t.artId = null; delete t.artSource; }

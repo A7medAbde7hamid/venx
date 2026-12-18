@@ -195,6 +195,9 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   player.current = track;
   bus.emit('track', track);
   setMediaSession(track);
+  // Loudness: apply the measured gain on top of the volume he set, without
+  // changing the volume he set.
+  applyGain(track);
   if (isNative()) {
     try {
       const artUrl = await native.artDataUrl(track);
@@ -388,6 +391,26 @@ export function seekFraction(f) {
 }
 export function seekBy(delta) {
   seekTo(position() + delta);
+}
+
+// Loudness normalisation: the measured level of the current track becomes a
+// gain, clamped so nothing is boosted into clipping. A track that has not been
+// measured plays at its natural level, which is the honest default.
+function applyGain(track) {
+  let settings = null;
+  try { settings = player._settings || null; } catch { settings = null; }
+  const g = gainFor(track, settings || { normalise: player.normalise !== false });
+  const effective = clamp(player.volume * g, 0, 1);
+  if (isNative()) native.setVolume(effective); else { try { audio().volume = effective; } catch { /* noop */ } }
+}
+
+export function gainFor(track, settings) {
+  if (!track || settings?.normalise === false) return 1;
+  const db = typeof track.loudDb === 'number' ? track.loudDb : null;
+  if (db === null) return 1;
+  const target = -16;
+  const delta = Math.max(-10, Math.min(10, target - db));
+  return Math.pow(10, delta / 20);
 }
 
 export function setVolume(v, { persist = true } = {}) {

@@ -551,6 +551,24 @@ async function handleAction(act, el) {
       await render();
       break;
     }
+    case 'toggle-normalise': {
+      const s = await getSettings();
+      await setSettings({ normalise: s.normalise === false });
+      await render();
+      break;
+    }
+    case 'analyse-audio': {
+      if (!native.available()) { toast(t('analyseUnavailable')); break; }
+      const { lib } = await import('./library.js');
+      const todo = lib.tracks.filter((x) => typeof x.loudDb !== 'number').length;
+      if (!todo) { toast(t('analyseNone')); break; }
+      toast(t('analyseStart')(todo), 5000);
+      const { analyseLoudness } = await import('./library.js');
+      const res = await analyseLoudness({ limit: 30 });
+      toast(t('analyseDone')(res.done, res.failed), 5000);
+      await render();
+      break;
+    }
     case 'fetch-covers': {
       const missing = lib.tracks.filter((x) => !x.artId).length;
       if (!missing) { toast(t('tNoMissingCovers')); break; }
