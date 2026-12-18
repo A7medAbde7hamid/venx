@@ -586,7 +586,15 @@ export function folders() {
     const parts = String(f.folder).split(/[\\/]/).filter(Boolean);
     const parent = parts.slice(0, -1).pop() || '';
     f.parent = counts.get(f.name) > 1 ? parent : '';
-    const covers = f.tracks.filter((t) => t.artId).slice(0, 4).map((t) => t.artId);
+    // four different pictures, never the same cover four times
+    const seen = new Set();
+    const covers = [];
+    for (const t of f.tracks) {
+      if (!t.artId || seen.has(t.artId)) continue;
+      seen.add(t.artId);
+      covers.push(t.artId);
+      if (covers.length === 4) break;
+    }
     f.covers = covers;
   }
   return list.sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.parent, b.parent));

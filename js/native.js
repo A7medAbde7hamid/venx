@@ -205,11 +205,38 @@ export const native = {
     if (!this.available()) return;
     plugin().addListener('ended', () => cb());
   },
+  // The session needs a real picture: the launcher scales what it is given, so a
+  // thumbnail arrives on the home screen as a thumbnail. A cover the app fetched
+  // lives in the app, not inside the audio file, so the file lookup alone is not
+  // enough - fall back to the stored cover and hand it over at 512px.
   async artDataUrl(track) {
-    if (!this.available() || !track?.artId) return null;
+    if (!this.available() || !track) return null;
+    let url = null;
     try {
       const res = await plugin().getArtwork({ trackId: String(track.nativeId), albumId: String(track.albumId || '') });
-      return res?.dataUrl || null;
+      url = res?.dataUrl || null;
+    } catch { /* no embedded artwork */ }
+    if (url) return url;
+    if (!track.artId) return null;
+    try {
+      const { db } = await import('./db.js');
+      const row = await db.get('art', track.artId);
+      if (!row?.blob) return null;
+      return await this.blobToDataUrl(row.blob, 512);
+    } catch { return null; }
+  },
+
+  async blobToDataUrl(blob, size = 512) {
+    try {
+      const bmp = await createImageBitmap(blob);
+      const scale = Math.min(1, size / Math.max(bmp.width, bmp.height));
+      const w = Math.max(1, Math.round(bmp.width * scale));
+      const h = Math.max(1, Math.round(bmp.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      if (bmp.close) bmp.close();
+      return canvas.toDataURL('image/jpeg', 0.9);
     } catch { return null; }
   },
 

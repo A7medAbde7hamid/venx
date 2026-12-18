@@ -10,6 +10,13 @@ const isNative = () => native.available();
 
 // The Android build never touches an <audio> element: WebView audio dies when
 // the app goes to the background. Position and duration come from ExoPlayer.
+// The session always carries a second line. An untagged file used to leave it
+// empty, which reads as an unfinished card on the launcher.
+function sessionArtist(t) {
+  const clean = (v) => (v && !/^<unknown>$/i.test(String(v).trim()) ? String(v).trim() : '');
+  return clean(t?.artist) || clean(t?.album) || 'Venx';
+}
+
 export function position() {
   if (isNative()) return player._pos || 0;
   const a = audio();
@@ -171,7 +178,7 @@ async function handQueueToNative() {
     const artUrl = await native.artDataUrl(track);
     const items = player.queue.map((t, i) => ({
       uri: t.uri || `content://media/external/audio/media/${t.nativeId}`,
-      title: t.title || '', artist: t.artist || '', album: t.album || '',
+      title: t.title || '', artist: sessionArtist(t), album: t.album || '',
       artUrl: i === start ? (artUrl || '') : '',
     }));
     const res = await native.setPlaylist(items, start, 0);
@@ -226,7 +233,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
       const artUrl = await native.artDataUrl(track);
       const res = await native.load({
         uri: track.uri || `content://media/external/audio/media/${track.nativeId}`,
-        title: track.title, artist: track.artist, album: track.album || '',
+        title: track.title, artist: sessionArtist(track), album: track.album || '',
         artUrl, position: seek || 0,
       });
       if (!res?.ok) throw new Error(res?.message || 'native load failed');
@@ -297,7 +304,7 @@ async function setMediaSession(track) {
     }
     navigator.mediaSession.metadata = new MediaMetadata({
       title: track.title,
-      artist: track.artist,
+      artist: sessionArtist(track),
       album: track.album || '',
       artwork,
     });

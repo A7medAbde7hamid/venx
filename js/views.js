@@ -294,8 +294,11 @@ export async function renderLibrary() {
     // count underneath. A folder is a thing with a picture, not a row.
     const folderCard = (f, i) => {
       const covers = (f.covers || []).slice(0, 4);
+      // one cover fills the tile; two to four fill every cell of the mosaic
       const art = covers.length
-        ? `<span class="card-art folder-mosaic n${covers.length}">${covers.map((a, k) => `<i data-art="${esc(a)}" style="--ph-h:${(phFor(f.key + k) % 360)}"></i>`).join('')}</span>`
+        ? (covers.length === 1
+          ? `<span class="card-art folder-single"><img data-art="${esc(covers[0])}" alt="" loading="lazy" decoding="async"></span>`
+          : `<span class="card-art folder-mosaic n${covers.length}">${covers.map((a) => `<img data-art="${esc(a)}" alt="" loading="lazy" decoding="async">`).join('')}</span>`)
         : `<span class="card-art folder-glyph" style="--ph-h:${(phFor(f.key) % 360)}"><svg class="ico"><use href="#i-library"/></svg></span>`;
       return `<div style="--i:${Math.min(i, 10)}"><button class="card folder-card" data-folder-key="${esc(f.key)}">
         ${art}
@@ -835,7 +838,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.64</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.65</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
