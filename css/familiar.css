@@ -514,3 +514,15 @@ body:has(.az-rail) .track-end{ margin-right:16px; }
 #np.show-lyrics .np-controls{ margin-top:12px; }
 #np.show-lyrics .np-body{ justify-content:flex-start; overflow-y:auto; }
 #np.show-lyrics .np-lyrics{ flex:1 1 auto; min-height:0; overflow-y:auto; margin-top:14px; }
+/* The player screen follows the artwork, not the theme: on a light theme the
+   blurred cover would leave dark text on a dark wash. Text stays light here. */
+#np, #np *{
+  --text:#f5f2ec;
+  --text-dim:rgba(245,242,236,.78);
+  --muted:rgba(245,242,236,.58);
+  --line:rgba(255,255,255,.14);
+  --line-strong:rgba(255,255,255,.2);
+}
+html.light #np .np-bg{ opacity:1; filter:blur(52px) saturate(1.5) brightness(.5); }
+#np, #np .np-title, #np .np-head-mid, #np .np-times, #np .np-head-mid .np-from{ color:#f5f2ec; }
+#np .np-artist, #np .np-from{ color:rgba(245,242,236,.72); }
