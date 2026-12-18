@@ -57,6 +57,11 @@ public class MediaPlaybackService extends MediaSessionService {
         return player;
     }
 
+    // A connected pair of headphones is a reason to resume, but only when he
+    // asked for it, and never for the phone's own speaker. This lives in the
+    // service so it works with the app in the background or closed.
+    private android.content.BroadcastReceiver routeReceiver;
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -66,6 +71,52 @@ public class MediaPlaybackService extends MediaSessionService {
         } catch (Throwable e) {
             creationError = e.getClass().getSimpleName() + ": " + e.getMessage();
         }
+        registerRouteReceiver();
+    }
+
+    private void registerRouteReceiver() {
+        try {
+            routeReceiver = new android.content.BroadcastReceiver() {
+                @Override public void onReceive(android.content.Context c, android.content.Intent i) {
+                    try {
+                        String action = i.getAction();
+                        boolean connected = false;
+                        String kind = null;
+                        if (android.media.AudioManager.ACTION_HEADSET_PLUG.equals(action)) {
+                            connected = i.getIntExtra("state", 0) == 1;
+                            kind = "wired";
+                        } else if ("android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED".equals(action)) {
+                            int st = i.getIntExtra("android.bluetooth.profile.extra.STATE", -1);
+                            connected = st == 2;   // STATE_CONNECTED
+                            kind = "bluetooth";
+                        }
+                        if (!connected || kind == null) return;
+                        android.content.SharedPreferences sp = getSharedPreferences("venx_prefs", MODE_PRIVATE);
+                        boolean want = "wired".equals(kind) ? sp.getBoolean("autoWired", false) : sp.getBoolean("autoBluetooth", false);
+                        if (!want) return;
+                        if (player == null) return;
+                        if (player.isPlaying()) return;
+                        if (player.getMediaItemCount() == 0) {
+                            String uri = sp.getString("lastUri", null);
+                            if (uri == null) return;
+                            androidx.media3.common.MediaMetadata.Builder md = new androidx.media3.common.MediaMetadata.Builder()
+                                    .setTitle(sp.getString("lastTitle", ""))
+                                    .setArtist(sp.getString("lastArtist", ""));
+                            player.setMediaItem(new androidx.media3.common.MediaItem.Builder()
+                                    .setUri(android.net.Uri.parse(uri))
+                                    .setMediaMetadata(md.build())
+                                    .build(), (long) sp.getLong("lastPosMs", 0));
+                            player.prepare();
+                        }
+                        player.play();
+                    } catch (Throwable ignored) { /* a route change must never crash the service */ }
+                }
+            };
+            android.content.IntentFilter f = new android.content.IntentFilter();
+            f.addAction(android.media.AudioManager.ACTION_HEADSET_PLUG);
+            f.addAction("android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED");
+            registerReceiver(routeReceiver, f);
+        } catch (Throwable ignored) {}
     }
 
     private void buildPlayer() {
@@ -146,6 +197,7 @@ public class MediaPlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        try { if (routeReceiver != null) unregisterReceiver(routeReceiver); } catch (Throwable ignored) {}
         if (session != null) {
             session.release();
             session = null;

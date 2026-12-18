@@ -49,6 +49,11 @@ export const native = {
     plugin().addListener('wifiUpload', (data) => cb(data));
   },
 
+  async setAutoPlay(prefs = {}) {
+    if (!this.available()) return { ok: false };
+    try { return (await plugin().setAutoPlay({ wired: !!prefs.wired, bluetooth: !!prefs.bluetooth })) || { ok: true }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
   async watchAudioDevices() {
     if (!this.available()) return { ok: false, error: 'Not running on Android' };
     try { await plugin().watchAudioDevices(); return { ok: true }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }

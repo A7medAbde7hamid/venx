@@ -484,6 +484,14 @@ public class VenxMediaPlugin extends Plugin {
                         .setUri(Uri.parse(uri))
                         .setMediaMetadata(meta.build())
                         .build();
+                try {
+                    getContext().getSharedPreferences("venx_prefs", android.content.Context.MODE_PRIVATE).edit()
+                            .putString("lastUri", uri)
+                            .putString("lastTitle", title == null ? "" : title)
+                            .putString("lastArtist", artist == null ? "" : artist)
+                            .putLong("lastPosMs", (long) (position * 1000))
+                            .apply();
+                } catch (Throwable ignored) {}
                 endedSent = false;
                 if (!errorListenerAttached) {
                     errorListenerAttached = true;
@@ -1013,6 +1021,19 @@ public class VenxMediaPlugin extends Plugin {
             + "const r=await fetch('/upload?c='+CODE+'&name='+encodeURIComponent(f.name),{method:'POST',body:f});"
             + "if(r.ok){n++;l.textContent=n+' of '+files.length+' sent'}else{l.textContent='Failed: '+f.name}}"
             + "l.textContent='Done. '+n+' file(s) sent.'}</script>";
+    }
+
+    @PluginMethod
+    public void setAutoPlay(PluginCall call) {
+        try {
+            getContext().getSharedPreferences("venx_prefs", android.content.Context.MODE_PRIVATE).edit()
+                    .putBoolean("autoWired", Boolean.TRUE.equals(call.getBoolean("wired", false)))
+                    .putBoolean("autoBluetooth", Boolean.TRUE.equals(call.getBoolean("bluetooth", false)))
+                    .apply();
+        } catch (Throwable ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
     }
 
     @PluginMethod

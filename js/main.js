@@ -969,6 +969,9 @@ async function boot() {
   // A connected device is a hint, not a command: play only if he chose this kind.
   try {
     await native.watchAudioDevices();
+    // the service is what resumes when headphones connect while the app is
+    // closed, so it needs the same choice the screen shows
+    getSettings().then((st) => native.setAutoPlay(st.autoPlay || {})).catch(() => {});
     native.onAudioDevice(async (ev) => {
       if (!ev?.added) return;
       const st = await getSettings();
