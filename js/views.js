@@ -574,6 +574,11 @@ export async function renderSettings() {
           <span class="set-row-text"><b>Colour from artwork</b><span>The accent follows the cover of what's playing. The background always does.</span></span>
           <span class="switch ${s.accentFromArt ? 'is-on' : ''}"></span>
         </button>
+        <button class="set-row" data-act="toggle-motion">
+          <svg class="ico"><use href="#i-spark"/></svg>
+          <span class="set-row-text"><b>Motion while playing</b><span>The cover drifts very slowly while a track plays. It stops the moment you pause.</span></span>
+          <span class="switch ${s.npMotion === false ? '' : 'is-on'}"></span>
+        </button>
       </div>
     </div>
 

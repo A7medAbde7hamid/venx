@@ -30,6 +30,7 @@ async function applyTheme() {
     root.dataset.accent = !s.accent || s.accent === 'auto' ? '' : s.accent;
     applyAccent(null, { dark: theme !== 'porcelain' });
   }
+  root.dataset.motion = s.npMotion === false ? 'off' : 'on';
   const np = document.getElementById('np');
   if (np) {
     np.dataset.layout = s.layout || 'cover';
@@ -477,6 +478,13 @@ async function handleAction(act, el) {
       await setSettings({ accentFromArt: !s.accentFromArt });
       await applyTheme();
       if (!s.accentFromArt) accentForTrack(player.current);
+      V.renderSettings();
+      break;
+    }
+    case 'toggle-motion': {
+      const s = await getSettings();
+      await setSettings({ npMotion: s.npMotion === false });
+      await applyTheme();
       V.renderSettings();
       break;
     }
