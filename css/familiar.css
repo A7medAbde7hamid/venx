@@ -1077,3 +1077,26 @@ html[dir="rtl"] .scroller{
 .reorder-row .track-meta{ flex:1; min-width:0; }
 .reorder-row .iconbtn[disabled]{ opacity:.25; }
 .ico-up{ transform:rotate(180deg); }
+
+/* the selection bar: the actions he asked for, each with a word, count on top */
+.select-bar{ display:flex; flex-direction:column; gap:8px; }
+.sel-acts{ display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; }
+.sel-act{
+  display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 2px;
+  background:var(--bg-2); border:1px solid var(--line); border-radius:12px;
+  color:var(--fg); font-size:10.5px; line-height:1.15;
+}
+.sel-act .ico{ width:18px; height:18px; }
+.sel-act[disabled]{ opacity:.35; }
+.sel-act.is-danger{ color:#e0674f; }
+.sel-foot{ display:flex; gap:8px; }
+.sel-foot .btn{ flex:1; height:38px; }
+/* the bar sits above the tabs on its own solid ground, so the list behind it
+   never shows through the words */
+.select-bar{
+  position:fixed; left:8px; right:8px; bottom:calc(64px + env(safe-area-inset-bottom, 0px));
+  padding:10px 10px 8px; border-radius:16px; background:var(--bg-2);
+  border:1px solid var(--line); box-shadow:0 18px 40px -18px rgba(0,0,0,.85); z-index:60;
+}
+.sel-count{ text-align:center; font-size:12px; color:var(--muted); }
+.sel-foot .btn{ font-size:13px; white-space:nowrap; height:36px; }

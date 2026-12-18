@@ -15,6 +15,14 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.86
+- Selecting tracks: press and hold a track to start, tap to add or remove, and
+  the count is on the bar. The same bar works on albums, artists and folders,
+  where one tap takes the whole thing.
+- Bulk actions on the bar: add to the queue, add to a playlist, fill missing
+  tags (scoped to the selection), edit details, and remove from the library
+  after a confirm that says the files stay on the phone.
+
 ## 0.2.85
 - Order inside a playlist: a reorder sheet with one row per track and two
   arrows, saved as one list. Arrows rather than a drag because the list is long

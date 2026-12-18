@@ -492,6 +492,15 @@ export function cycleRepeat() {
 // Reordering the list without telling the player would leave two orders that
 // disagree, so the player is re-sent the whole queue with the current track's
 // new index and the position it is already at.
+export async function addToQueue(tracks) {
+  const add = (tracks || []).filter(Boolean);
+  if (!add.length) return 0;
+  player.queue = player.queue.concat(add);
+  await pushQueueToPlayer();
+  bus.emit('queue', player.queue);
+  return add.length;
+}
+
 export async function reorderQueue(from, to) {
   if (from === to || from < 0 || to < 0) return false;
   const q = player.queue.slice();

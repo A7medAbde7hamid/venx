@@ -8,7 +8,7 @@ import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-u
 import { openLyricsPage, closeLyricsPage, lyricsPageOpen, lyricsTick as pageTick } from './lyrics-page.js';
 import { seekUI } from './seek.js';
 import { native } from './native.js';
-import { t, initLang, setLang, applyStatic, lang } from './i18n.js';
+import { t, tf, initLang, setLang, applyStatic, lang } from './i18n.js';
 
 const state = { route: { name: 'library' }, lastAccent: null, accentToken: 0 };
 
@@ -326,6 +326,31 @@ function showImportReport(r) {
 
 // ---------- events ----------
 function wire() {
+  // Press and hold a track to start selecting. A phone has no modifier key, so
+  // this is the only natural way to begin a selection from the list.
+  let lpTimer = null;
+  let lastLongPressAt = 0;
+  let lpRowId = '';
+  document.addEventListener('pointerdown', (e) => {
+    const row = e.target.closest('[data-track-id]');
+    if (!row || V.viewState.selectMode) return;
+    lpTimer = setTimeout(() => {
+      lpTimer = null;
+      lastLongPressAt = Date.now();
+      lpRowId = row.dataset.trackId;
+      V.viewState.selectMode = true;
+      V.viewState.selected.clear();
+      V.viewState.selected.add(row.dataset.trackId);
+      V.renderSelectBar();
+      try { navigator.vibrate?.(12); } catch { /* no vibration motor */ }
+      render({ keepScroll: true });
+    }, 450);
+  }, { passive: true });
+  const cancelLp = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
+  document.addEventListener('pointerup', cancelLp, { passive: true });
+  document.addEventListener('pointercancel', cancelLp, { passive: true });
+  document.addEventListener('scroll', cancelLp, { passive: true, capture: true });
+
   document.addEventListener('click', async (e) => {
     const navBtn = e.target.closest('[data-nav]');
     if (navBtn) {
@@ -351,12 +376,34 @@ function wire() {
     const seg = e.target.closest('[data-seg]');
     if (seg) { await setSettings({ view: seg.dataset.seg }); V.renderLibrary(); return; }
 
+    // In select mode a whole album, artist or folder is one tap: the point of
+    // selecting across containers is that the container itself is selectable.
+    const pickGroup = async (el, kind) => {
+      const ids = el.dataset.groupIds ? el.dataset.groupIds.split(',') : [];
+      if (!ids.length) return false;
+      const sel = V.viewState.selected;
+      const allIn = ids.every((id) => sel.has(id));
+      for (const id of ids) { if (allIn) sel.delete(id); else sel.add(id); }
+      V.renderSelectBar();
+      await render({ keepScroll: true });
+      return true;
+    };
+
     const album = e.target.closest('[data-album-key]');
-    if (album) { location.hash = `#/album/${encodeURIComponent(album.dataset.albumKey)}`; return; }
+    if (album) {
+      if (V.viewState.selectMode && await pickGroup(album, 'album')) return;
+      location.hash = `#/album/${encodeURIComponent(album.dataset.albumKey)}`; return;
+    }
     const artist = e.target.closest('[data-artist-key]');
-    if (artist) { location.hash = `#/artist/${encodeURIComponent(artist.dataset.artistKey)}`; return; }
+    if (artist) {
+      if (V.viewState.selectMode && await pickGroup(artist, 'artist')) return;
+      location.hash = `#/artist/${encodeURIComponent(artist.dataset.artistKey)}`; return;
+    }
     const folder = e.target.closest('[data-folder-key]');
-    if (folder) { location.hash = `#/folder/${encodeURIComponent(folder.dataset.folderKey)}`; return; }
+    if (folder) {
+      if (V.viewState.selectMode && await pickGroup(folder, 'folder')) return;
+      location.hash = `#/folder/${encodeURIComponent(folder.dataset.folderKey)}`; return;
+    }
     const genre = e.target.closest('[data-genre-key]');
     if (genre) { location.hash = `#/genre/${encodeURIComponent(genre.dataset.genreKey)}`; return; }
     const themeTile = e.target.closest('[data-theme-set]');
@@ -385,6 +432,8 @@ function wire() {
     if (plEl) { location.hash = `#/playlist/${plEl.dataset.playlistId}`; return; }
 
     const trackEl = e.target.closest('[data-track-id]');
+    // the click that ends the long press belongs to the press, not a tap
+    if (trackEl && lpRowId === trackEl.dataset.trackId && Date.now() - lastLongPressAt < 400) { lpRowId = ''; return; }
     if (trackEl && V.viewState.selectMode) {
       const id = trackEl.dataset.trackId;
       const sel = V.viewState.selected;
@@ -418,6 +467,29 @@ function wire() {
       if (what === 'cancel') { V.viewState.selectMode = false; V.viewState.selected.clear(); V.renderSelectBar(); await render({ keepScroll: true }); }
       else if (what === 'all') { V.viewState.selected = new Set(V.viewState.list.map((x) => x.id)); V.renderSelectBar(); await render({ keepScroll: true }); }
       else if (what === 'edit') { V.openBulkEditSheet(); }
+      else if (what === 'queue') {
+        const ids = new Set(V.viewState.selected);
+        const tracks = V.viewState.list.filter((x) => ids.has(x.id));
+        const { addToQueue } = await import('./player.js');
+        const n = await addToQueue(tracks);
+        toast(tf('tAddedToQueue', { n }));
+        V.viewState.selectMode = false; V.viewState.selected.clear(); V.renderSelectBar();
+        await render({ keepScroll: true });
+      } else if (what === 'playlist') {
+        V.openAddToPlaylist([...V.viewState.selected]);
+      } else if (what === 'tags') {
+        V.openFillTagsSheet([...V.viewState.selected]);
+      } else if (what === 'delete') {
+        const ids = [...V.viewState.selected];
+        const yes = await V.confirmSheet(t('tRemoveTracks'), tf('tRemoveTracksAsk', { n: ids.length }));
+        if (yes) {
+          const { removeTrack } = await import('./library.js');
+          for (const id of ids) await removeTrack(id);
+          V.viewState.selectMode = false; V.viewState.selected.clear(); V.renderSelectBar();
+          await render();
+          toast(tf('tRemovedCount', { n: ids.length }));
+        }
+      }
       return;
     }
 

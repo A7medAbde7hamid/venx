@@ -94,7 +94,7 @@ function trackRow(t, i, { showArt = true, sub = null } = {}) {
 }
 
 function albumCard(a) {
-  return `<button class="card" data-album-key="${esc(a.key)}">
+  return `<button class="card" data-album-key="${esc(a.key)}" data-group-ids="${a.tracks.map((t) => esc(t.id)).join(',')}">
     ${artBox({ artId: a.artId, album: a.album, artist: a.artist }, 'card-art', 'i-disc')}
     <span class="card-title" dir="auto">${esc(a.album)}</span>
     <span class="card-sub"><bdi dir="auto">${esc(a.artist)}</bdi></span>
@@ -102,7 +102,7 @@ function albumCard(a) {
 }
 
 function artistCard(a) {
-  return `<button class="card round" data-artist-key="${esc(a.key)}">
+  return `<button class="card round" data-artist-key="${esc(a.key)}" data-group-ids="${a.tracks.map((t) => esc(t.id)).join(',')}">
     ${artBox({ artId: a.artId, album: a.artist, artist: a.artist }, 'card-art', 'i-person')}
     <span class="card-title" dir="auto">${esc(a.artist)}</span>
     <span class="card-sub">${fmtCount(a.tracks.length, 'track')}</span>
@@ -323,7 +323,7 @@ export async function renderLibrary() {
           ? `<span class="card-art folder-single"><img data-art="${esc(covers[0])}" alt="" loading="lazy" decoding="async"></span>`
           : `<span class="card-art folder-mosaic n${covers.length}">${covers.map((a) => `<img data-art="${esc(a)}" alt="" loading="lazy" decoding="async">`).join('')}</span>`)
         : `<span class="card-art folder-glyph" style="--ph-h:${(phFor(f.key) % 360)}"><svg class="ico"><use href="#i-library"/></svg></span>`;
-      return `<div style="--i:${Math.min(i, 10)}"><button class="card folder-card" data-folder-key="${esc(f.key)}">
+      return `<div style="--i:${Math.min(i, 10)}"><button class="card folder-card" data-folder-key="${esc(f.key)}" data-group-ids="${f.tracks.map((t) => esc(t.id)).join(',')}">
         ${art}
         <span class="card-title" dir="auto">${esc(f.name === '(root)' ? t('rootFolder') : f.name)}</span>
         <span class="card-sub" dir="auto">${f.parent ? `${esc(f.parent)} · ` : ''}${fmtCount(f.tracks.length, 'track')}</span>
@@ -769,9 +769,13 @@ function loudLine() {
   return `${measured}/${total} (${pct}%)`;
 }
 
-export async function openFillTagsSheet() {
+export async function openFillTagsSheet(onlyIds = null) {
   const { proposeTagFills, applyTagFills } = await import('./library.js');
-  const proposals = proposeTagFills();
+  let proposals = proposeTagFills();
+  if (onlyIds && onlyIds.length) {
+    const want = new Set(onlyIds);
+    proposals = proposals.filter((p) => want.has(p.id));
+  }
   if (!proposals.length) { toast(t('fillTagsNone')); return; }
   const sample = proposals.slice(0, 6).map((p) => {
     const tr = lib.byId.get(p.id);
@@ -956,7 +960,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.85</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.86</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1774,9 +1778,17 @@ export function renderSelectBar() {
   const n = viewState.selected.size;
   bar.innerHTML = `
     <span class="sel-count">${t('selectedCount')(n)}</span>
-    <button class="btn btn-ghost" data-select-act="all">${t('selectAll')}</button>
-    <button class="btn btn-primary" data-select-act="edit" ${n ? '' : 'disabled'}>${t('editSelected')}</button>
-    <button class="btn btn-ghost" data-select-act="cancel">${t('cancelSelect')}</button>`;
+    <div class="sel-acts">
+      <button class="sel-act" data-select-act="queue" ${n ? '' : 'disabled'}><svg class="ico"><use href="#i-queue"/></svg><span>${t('addToQueue')}</span></button>
+      <button class="sel-act" data-select-act="playlist" ${n ? '' : 'disabled'}><svg class="ico"><use href="#i-plus"/></svg><span>${t('sheetAddPlaylist')}</span></button>
+      <button class="sel-act" data-select-act="tags" ${n ? '' : 'disabled'}><svg class="ico"><use href="#i-spark"/></svg><span>${t('fillTags')}</span></button>
+      <button class="sel-act" data-select-act="edit" ${n ? '' : 'disabled'}><svg class="ico"><use href="#i-settings"/></svg><span>${t('editSelected')}</span></button>
+      <button class="sel-act is-danger" data-select-act="delete" ${n ? '' : 'disabled'}><svg class="ico"><use href="#i-trash"/></svg><span>${t('delete')}</span></button>
+    </div>
+    <div class="sel-foot">
+      <button class="btn btn-ghost" data-select-act="all">${t('selectAll')}</button>
+      <button class="btn btn-ghost" data-select-act="cancel">${t('cancelSelect')}</button>
+    </div>`;
 }
 
 export async function openBulkEditSheet() {

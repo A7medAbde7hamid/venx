@@ -561,3 +561,18 @@ Object.assign(STR.ar, {
 
 Object.assign(STR.en, { delete: 'Delete' });
 Object.assign(STR.ar, { delete: 'امسح' });
+
+Object.assign(STR.en, {
+  addToQueue: 'Queue',
+  tAddedToQueue: 'Added {n} to the queue',
+  tRemoveTracks: 'Remove from library',
+  tRemoveTracksAsk: 'Remove {n} from the library? The files stay on the phone, only Venx forgets them.',
+  tRemovedCount: 'Removed {n}',
+});
+Object.assign(STR.ar, {
+  addToQueue: 'الطابور',
+  tAddedToQueue: 'اتضاف {n} للطابور',
+  tRemoveTracks: 'شيل من المكتبة',
+  tRemoveTracksAsk: 'تشيل {n} من المكتبة؟ الملفات هتفضل على التليفون، Venx بس هينساها.',
+  tRemovedCount: 'اتشال {n}',
+});
