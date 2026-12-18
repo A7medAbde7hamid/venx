@@ -2,7 +2,7 @@
 import { openDB, getSettings, setSettings, db } from './db.js';
 import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, backfillArt, resolveUrl, toggleFavourite, recordPlay, requestAccess, permissionState, stats, listPlaylists, createPlaylist, clearLibrary, forgetSource } from './library.js';
 import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFraction, seekTo, setVolume, toggleMute, setRate, setSleep, stopSleep, toggleShuffle, cycleRepeat, restoreQueue } from './player.js';
-import { $, $$, bus, toast, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
+import { $, $$, bus, toast, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
 import * as V from './views.js';
 import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-ui.js';
 import { openLyricsPage, closeLyricsPage, lyricsTick as pageTick } from './lyrics-page.js';
@@ -47,22 +47,28 @@ matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', async (
 // ---------- accent from artwork ----------
 async function accentForTrack(track) {
   const s = await getSettings();
-  if (!s.accentFromArt) return;
   const token = ++state.accentToken;
-  if (!track?.artId) { applyAccent(null, { dark: document.documentElement.dataset.theme !== 'light' }); return; }
+  const dark = document.documentElement.dataset.theme !== 'light';
+  if (!track?.artId) {
+    applyTint(null, { dark });
+    if (s.accentFromArt) applyAccent(null, { dark });
+    return;
+  }
   const url = await ensureArt(track.artId);
-  if (!url) return;
+  if (!url) { applyTint(null, { dark }); return; }
   const colors = await colorsFromUrl(url);
   if (token !== state.accentToken) return; // a newer track won
   // Low-chroma guard: a grey cover must not turn the whole UI to sludge.
+  let usable = colors;
   if (colors) {
     const [r, g, b] = colors.primary;
     const max = Math.max(r, g, b), min = Math.min(r, g, b);
     const chroma = (max - min) / 255;
     const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-    if (chroma < 0.12 || lum < 0.1) { applyAccent(null, { dark: document.documentElement.dataset.theme !== 'light' }); return; }
+    if (chroma < 0.12 || lum < 0.1) usable = null;
   }
-  applyAccent(colors, { dark: document.documentElement.dataset.theme !== 'light' });
+  applyTint(usable, { dark });
+  if (s.accentFromArt) applyAccent(usable, { dark });
 }
 
 // ---------- routing ----------

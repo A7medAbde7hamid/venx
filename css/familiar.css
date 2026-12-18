@@ -640,3 +640,8 @@ body[data-scrolled="true"] .topbar{
 /* the bar fills the row it sits in instead of collapsing to a dot */
 #np .seek-host .seek-bar{ width:100%; flex:1 1 auto; }
 #np .seek-host .seek-bar::before{ left:0; right:0; }
+
+/* the tint moves with the track, so it crossfades instead of snapping */
+body, .topbar, .tabbar, .sidebar, .sheet, .pb, .set-card, .card, .track{
+  transition:background-color .45s var(--ease-soft), border-color .45s var(--ease-soft);
+}
