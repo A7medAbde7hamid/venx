@@ -639,3 +639,34 @@ Object.assign(STR.ar, {
   statsEmpty: 'لسه مفيش حاجة اتشغلت',
   statsEmptyHint: 'شغّل كام أغنية والشاشة دي هتتعبى لوحدها.',
 });
+
+Object.assign(STR.en, {
+  statMinutes: 'minutes of music',
+  newSmart: 'Smart playlist',
+  ruleGenre: 'Genre',
+  ruleGenreAny: 'any',
+  ruleYearFrom: 'Year from',
+  ruleYearTo: 'Year to',
+  rulePlays: 'Played at least',
+  ruleAdded: 'Added in the last',
+  ruleFav: 'Favourites only',
+  ruleEverything: 'everything',
+  smartName: 'Smart · {genre}',
+  tSmartCreated: 'Smart playlist created',
+  days: 'days',
+});
+Object.assign(STR.ar, {
+  statMinutes: 'دقيقة موسيقى',
+  newSmart: 'قائمة ذكية',
+  ruleGenre: 'النوع',
+  ruleGenreAny: 'أي حاجة',
+  ruleYearFrom: 'السنة من',
+  ruleYearTo: 'السنة لـ',
+  rulePlays: 'اتشغلت على الأقل',
+  ruleAdded: 'اتضافت في آخر',
+  ruleFav: 'المفضلة بس',
+  ruleEverything: 'كل حاجة',
+  smartName: 'ذكية · {genre}',
+  tSmartCreated: 'القائمة الذكية اتعملت',
+  days: 'يوم',
+});

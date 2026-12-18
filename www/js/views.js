@@ -5,6 +5,7 @@ import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, toastAction, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
 import { t, tf, t as tr } from './i18n.js';
+import { describe as describeRules } from './smart.js';
 import { lib as libState } from './library.js';
 // a native bridge that is missing or unhappy must never take a screen with it
 const canNative = () => { try { return native.available(); } catch { return false; } };
@@ -244,11 +245,12 @@ export async function renderLibrary() {
   try { playlists = await listPlaylists(); } catch { playlists = []; }
   const playlistShelf = `<section class="section" style="margin-top:14px">
       <div class="section-head"><h2 class="section-title">${t('playlists')}</h2>
-        <button class="linkbtn" data-act="new-playlist">${t('newPlaylist')}</button></div>
+        <button class="linkbtn" data-act="new-playlist">${t('newPlaylist')}</button>
+        <button class="linkbtn" data-act="new-smart">${t('newSmart')}</button></div>
       <div class="scroller">${playlists.map((p) => `<button class="card pl-card" data-playlist-id="${esc(p.id)}">
-        <span class="pl-art">${p.trackIds.length}</span>
+        <span class="pl-art ${p.smart ? 'is-smart' : ''}">${p.smart ? '<svg class="ico"><use href="#i-spark"/></svg>' : p.trackIds.length}</span>
         <span class="track-name" dir="auto">${esc(p.name)}</span>
-        <span class="track-sub">${fmtCount(p.trackIds.length, 'track', 'tracks')}</span></button>`).join('')
+        <span class="track-sub">${p.smart ? esc(describeRules(p.smart)) : fmtCount(p.trackIds.length, 'track', 'tracks')}</span></button>`).join('')
         || `<button class="card pl-card is-empty" data-act="new-playlist">
              <span class="pl-art"><svg class="ico"><use href="#i-plus"/></svg></span>
              <span class="track-name">${t('newPlaylist')}</span>
@@ -766,7 +768,9 @@ export async function renderPlaylist(id) {
 export function renderStats() {
   const view = $('#view');
   const st = listeningStats();
-  const hours = st.hours >= 1 ? st.hours.toFixed(1) : st.hours.toFixed(2);
+  // a span a person reads: minutes under an hour, hours and minutes above it
+  const mins = Math.round(st.hours * 60);
+  const hours = mins < 60 ? `${mins}` : `${Math.floor(mins / 60)}h ${mins % 60}m`;
   if (!st.played) {
     view.innerHTML = `<div class="empty"><h3>${t('statsEmpty')}</h3><p>${t('statsEmptyHint')}</p></div>`;
     return;
@@ -777,7 +781,7 @@ export function renderStats() {
     <div class="stat-grid">
       ${tile(st.totalPlays.toLocaleString(), t('statPlays'))}
       ${tile(st.played.toLocaleString(), t('statTracksPlayed'))}
-      ${tile(hours, t('statHours'))}
+      ${tile(hours, mins < 60 ? t('statMinutes') : t('statHours'))}
     </div>
     <section class="section">
       <div class="section-head"><h2 class="section-title">${t('mostPlayed')}</h2></div>
@@ -1043,7 +1047,7 @@ export async function renderSettings() {
     <div class="set-group" id="g-about"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.95</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.96</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1346,6 +1350,57 @@ export function askName(title, value = '', label = 'Name') {
         });
       },
     });
+  });
+}
+
+
+// Rules, not a list of ids: the playlist fills itself from the library every
+// time it is opened, so it cannot go stale.
+export function openSmartSheet() {
+  const years = lib.tracks.map((x) => Number(x.year)).filter((y) => Number.isFinite(y) && y > 1800);
+  const minYear = years.length ? Math.min(...years) : '';
+  const maxYear = years.length ? Math.max(...years) : '';
+  openSheet({
+    title: t('newSmart'),
+    body: `<div class="name-sheet">
+      <label class="smart-field"><span>${t('ruleGenre')}</span>
+        <input class="name-input" id="smGenre" type="text" placeholder="${t('ruleGenreAny')}" autocomplete="off"></label>
+      <div class="smart-pair">
+        <label class="smart-field"><span>${t('ruleYearFrom')}</span>
+          <input class="name-input" id="smYearMin" type="number" inputmode="numeric" placeholder="${minYear}"></label>
+        <label class="smart-field"><span>${t('ruleYearTo')}</span>
+          <input class="name-input" id="smYearMax" type="number" inputmode="numeric" placeholder="${maxYear}"></label>
+      </div>
+      <label class="smart-field"><span>${t('rulePlays')}</span>
+        <input class="name-input" id="smPlays" type="number" inputmode="numeric" placeholder="0"></label>
+      <label class="smart-field"><span>${t('ruleAdded')}</span>
+        <input class="name-input" id="smDays" type="number" inputmode="numeric" placeholder="30"></label>
+      <label class="smart-check"><input type="checkbox" id="smFav"><span>${t('ruleFav')}</span></label>
+      <div class="name-actions">
+        <button class="btn btn-ghost" data-smart-cancel>${t('cancel')}</button>
+        <button class="btn btn-primary" data-smart-save>${t('save')}</button>
+      </div></div>`,
+    onMount: (body) => {
+      const num = (id) => { const v = body.querySelector(id)?.value?.trim(); return v === '' || v == null ? null : Number(v); };
+      body.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-smart-cancel]')) { closeSheet(); return; }
+        if (!e.target.closest('[data-smart-save]')) return;
+        const rules = {
+          genre: body.querySelector('#smGenre')?.value?.trim() || '',
+          yearMin: num('#smYearMin'), yearMax: num('#smYearMax'),
+          minPlays: num('#smPlays'), addedWithinDays: num('#smDays'),
+          favOnly: !!body.querySelector('#smFav')?.checked,
+        };
+        const name = await askName(t('newSmart'), tf('smartName', { genre: rules.genre || t('ruleEverything') }), t('playlistName'));
+        if (!name) return;
+        const { db } = await import('./db.js');
+        const pl = { id: `pl_${Date.now().toString(36)}`, name, smart: rules, updated: Date.now(), trackIds: [] };
+        await db.put('playlists', pl);
+        closeSheet();
+        toast(t('tSmartCreated'));
+        renderLibrary();
+      });
+    },
   });
 }
 

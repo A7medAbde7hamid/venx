@@ -15,6 +15,14 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.96
+- Smart playlists: rules instead of a list of ids (genre, year from and to,
+  minimum plays, added in the last N days, favourites only). The list is worked
+  out from the library every time it is read, so a track that starts qualifying
+  appears and one that stops leaves, without the playlist being edited.
+- Listening stats show time as minutes under an hour and hours and minutes above
+  it, never a raw decimal.
+
 ## 0.2.95
 - Listening stats as a screen of its own, in Library: plays, tracks played and
   hours at the top, then Most played and Top artists, both ranked from the play

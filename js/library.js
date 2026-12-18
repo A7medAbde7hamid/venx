@@ -799,7 +799,14 @@ export function stats() {
 
 // ---------- playlists ----------
 export async function listPlaylists() {
-  return (await db.getAll('playlists')).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const { evaluate } = await import('./smart.js');
+  const rows = await db.getAll('playlists');
+  // a smart playlist has rules instead of ids: fill its list here, so every
+  // screen that reads a playlist sees the current answer
+  for (const p of rows) {
+    if (p.smart) p.trackIds = evaluate(lib.tracks, p.smart).map((t) => t.id);
+  }
+  return rows.sort((a, b) => (b.updated || 0) - (a.updated || 0));
 }
 export async function createPlaylist(name) {
   const p = { id: `pl_${hash(name + Date.now())}`, name, trackIds: [], created: Date.now(), updated: Date.now() };

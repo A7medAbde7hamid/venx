@@ -932,6 +932,7 @@ async function handleAction(act, el) {
       toastAction(t('tAddedOneToQueue'), t('sheetAddPlaylist'), () => V.openAddToPlaylist([id]));
       break;
     }
+    case 'new-smart': { await V.openSmartSheet(); break; }
     case 'new-playlist': {
       const name = await V.askName(t('newPlaylist'), '', t('playlistName'));
       if (name) {

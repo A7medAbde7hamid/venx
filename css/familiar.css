@@ -1178,3 +1178,13 @@ html[dir="rtl"] .scroller{
 .stat-row .track-meta{ flex:1; min-width:0; }
 .stat-count{ font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
 .stat-bar{ position:absolute; left:0; bottom:0; height:2px; width:var(--w); background:var(--accent); opacity:.5; border-radius:2px; }
+
+/* smart playlist rules */
+.smart-field{ display:block; margin-bottom:10px; }
+.smart-field span{ display:block; font-size:11.5px; color:var(--muted); margin-bottom:5px; }
+.smart-pair{ display:flex; gap:10px; }
+.smart-pair .smart-field{ flex:1; }
+.smart-check{ display:flex; align-items:center; gap:8px; font-size:14px; margin:4px 0 2px; }
+.smart-check input{ width:18px; height:18px; }
+.pl-card .pl-art.is-smart{ background:linear-gradient(150deg, rgb(var(--a1)/.5), rgb(var(--a2)/.7)); }
+.pl-card .pl-art.is-smart .ico{ width:22px; height:22px; color:var(--fg); }
