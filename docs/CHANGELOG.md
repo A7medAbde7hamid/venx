@@ -15,6 +15,15 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.64
+- Lyric motion is one ease-out with an exact stop: no overshoot, no bounce, and
+  a new line bends the move in flight instead of queueing a second one.
+- A stray border that crossed the lyrics text is gone.
+
+## 0.2.63
+- Lyric scrolling driven per frame instead of by a CSS transition, so it cannot
+  restart from zero when the target moves.
+
 ## 0.2.62
 - A native bridge that is missing or throws reads as "not available" instead of
   taking the screen down with it.
