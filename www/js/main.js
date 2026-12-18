@@ -173,7 +173,7 @@ function closeNP() {
 // ---------- import ----------
 async function pickFolder() {
   if (native.available()) {
-    toast('Scanning this device…');
+    toast(t('tScanning'));
     await importNativeLibrary();
     await render();
     return;
@@ -181,10 +181,10 @@ async function pickFolder() {
   if (window.showDirectoryPicker) {
     try {
       const handle = await window.showDirectoryPicker({ mode: 'read', id: 'venx-music' });
-      toast('Reading folder…', 4000);
+      toast(t('tReadingFolder'), 4000);
       const n = await importDirectory(handle);
       await render();
-      if (!n) toast('No audio files in that folder');
+      if (!n) toast(t('tNoAudioFolder'));
       return;
     } catch (err) {
       if (err?.name === 'AbortError') return;
@@ -393,7 +393,7 @@ function wire() {
 
   $('#filePicker').addEventListener('change', async (e) => {
     if (!e.target.files?.length) return;
-    toast('Reading files…', 4000);
+    toast(t('tReadingFiles'), 4000);
     await importFiles(e.target.files, { label: 'Picked files' });
     await render();
     e.target.value = '';
@@ -506,7 +506,7 @@ async function handleAction(act, el) {
           <button class="opt" data-confirm="1" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Remove</button>`,
         onMount: (body) => body.addEventListener('click', async (e) => {
           if (!e.target.closest('[data-confirm]')) return;
-          await forgetSource(id); closeSheet(); await render(); toast('Source removed');
+          await forgetSource(id); closeSheet(); await render(); toast(t('tSourceRemoved'));
         }),
       });
       break;
@@ -518,14 +518,14 @@ async function handleAction(act, el) {
           <button class="opt" data-confirm="1" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Clear everything</button>`,
         onMount: (body) => body.addEventListener('click', async (e) => {
           if (!e.target.closest('[data-confirm]')) return;
-          await clearLibrary(); closeSheet(); await render(); toast('Library cleared');
+          await clearLibrary(); closeSheet(); await render(); toast(t('tLibraryCleared'));
         }),
       });
       break;
     }
     case 'new-playlist': {
       const name = prompt('Playlist name');
-      if (name?.trim()) { await createPlaylist(name.trim()); renderSidebarPlaylists(); toast('Playlist created'); }
+      if (name?.trim()) { await createPlaylist(name.trim()); renderSidebarPlaylists(); toast(t('tPlaylistCreated')); }
       break;
     }
     case 'album-menu': {
@@ -544,7 +544,7 @@ async function handleAction(act, el) {
     case 'import-native': {
       const n = await importNativeLibrary();
       await render();
-      if (!n) toast('Nothing imported. Check the device check row in Settings.', 3200);
+      if (!n) toast(t('tNothingImported'), 3200);
       break;
     }
     case 'crash-log': {
@@ -559,7 +559,7 @@ async function handleAction(act, el) {
           if (!e.target.closest('[data-clear-crash]')) return;
           await native.clearCrashLog();
           closeSheet();
-          toast('Crash log cleared');
+          toast(t('tCrashCleared'));
         }),
       });
       break;
@@ -617,8 +617,7 @@ async function handleAction(act, el) {
           </div>
           <pre class="diag">${esc(JSON.stringify({ ...d, library: health, checks: sum, lastPlaybackError: player.lastError || null }, null, 2))}</pre>
           <div style="padding:0 16px 14px;color:var(--muted);font-size:12px;line-height:1.5">
-          If a scan finds nothing, mediaRows tells us whether Android itself has indexed any audio.
-          withCover says how many of your files carry a cover we could read.</div>`,
+          ${esc(t('diagHelp'))}</div>`,
       });
       break;
     }
@@ -698,7 +697,7 @@ function wirePlayer() {
     if (p.phase === 'read') toast(`Reading ${p.done} of ${p.total}`, 1200);
     if (p.phase === 'scan' && p.found > 200) toast(`Found ${p.found} files…`, 1500);
   });
-  bus.on('permission', (s) => { if (s === 'granted') toast('Library reconnected'); });
+  bus.on('permission', (s) => { if (s === 'granted') toast(t('tReconnected')); });
 }
 
 // ---------- demo ----------
@@ -735,7 +734,7 @@ async function loadDemo() {
       await put({ id: seeded[3].id, state: 'plain', source: 'demo', plain: arabic.join(String.fromCharCode(10)), offset: 0, fetchedAt: Date.now() });
     }  } catch (err) {
     console.warn('demo load failed', err);
-    toast('Demo library unavailable');
+    toast(t('tDemoMissing'));
   }
 }
 

@@ -281,7 +281,7 @@ export async function renderLibrary() {
     : 'Nothing to show.';
   view.innerHTML = list.length
     ? `${head}<div class="tracks" id="trackList"></div>`
-    : `${head}<div class="empty"><h3>Nothing here</h3><p>${esc(emptyMsg)}</p>
+    : `${head}<div class="empty"><h3>${t('emptyNothing')}</h3><p>${esc(emptyMsg)}</p>
         <button class="btn btn-ghost" data-filter="all">Show all tracks</button></div>`;
   hydrateArt(view);
   const mount = $('#trackList');
@@ -340,7 +340,7 @@ export function renderRecent() {
   const list = recentlyPlayed(200);
   viewState.list = list;
   viewState.context = 'Recently played';
-  renderListPage('Recently played', list, { empty: 'Nothing played yet. Start something.', kicker: 'History' });
+  renderListPage('Recently played', list, { empty: t('emptyRecent'), kicker: 'History' });
 }
 
 export function renderFavourites() {
@@ -405,7 +405,7 @@ function drawSearchResults() {
   viewState.list = results;
   viewState.context = 'Search';
   if (!results.length) {
-    host.innerHTML = `<div class="empty"><svg class="ico"><use href="#i-search"/></svg><h3>No matches</h3><p>Nothing in your library matches “${esc(q)}”.</p></div>`;
+    host.innerHTML = `<div class="empty"><svg class="ico"><use href="#i-search"/></svg><h3>${t('emptyNoMatches')}</h3><p>${t('emptyNoMatchesBody')(esc(q))}</p></div>`;
     return;
   }
   host.innerHTML = `<div class="lib-stats" style="margin-top:16px">${fmtCount(results.length, 'result')}</div><div class="tracks" id="trackList"></div>`;
@@ -429,7 +429,7 @@ export function artistNameFor(key) {
 export function renderAlbum(key) {
   const a = albums().find((x) => x.key === key);
   const view = $('#view');
-  if (!a) { view.innerHTML = `<div class="empty"><h3>Album not found</h3></div>`; return; }
+  if (!a) { view.innerHTML = `<div class="empty"><h3>${t('emptyAlbum')}</h3></div>`; return; }
   viewState.list = a.tracks;
   viewState.context = a.album;
   view.innerHTML = `<div class="hero">
@@ -455,7 +455,7 @@ export function renderAlbum(key) {
 export function renderArtist(key) {
   const a = artists().find((x) => x.key === key);
   const view = $('#view');
-  if (!a) { view.innerHTML = `<div class="empty"><h3>Artist not found</h3></div>`; return; }
+  if (!a) { view.innerHTML = `<div class="empty"><h3>${t('emptyArtist')}</h3></div>`; return; }
   viewState.list = sortedTracks(a.tracks, 'album', 'asc');
   viewState.context = a.artist;
   const albs = albums().filter((al) => a.tracks.some((t) => t.albumKey === al.key));
@@ -498,7 +498,7 @@ export function renderGenre(key) {
 export function renderFolder(key) {
   const f = folders().find((x) => x.key === key);
   const view = $('#view');
-  if (!f) { view.innerHTML = `<div class="empty"><h3>Folder not found</h3></div>`; return; }
+  if (!f) { view.innerHTML = `<div class="empty"><h3>${t('emptyFolder')}</h3></div>`; return; }
   const list = sortedTracks(f.tracks, 'title', 'asc');
   viewState.list = list;
   viewState.context = f.folder;
@@ -515,7 +515,7 @@ export async function renderPlaylist(id) {
   const pls = await listPlaylists();
   const p = pls.find((x) => x.id === id);
   const view = $('#view');
-  if (!p) { view.innerHTML = `<div class="empty"><h3>Playlist not found</h3></div>`; return; }
+  if (!p) { view.innerHTML = `<div class="empty"><h3>${t('emptyPlaylist')}</h3></div>`; return; }
   const list = p.trackIds.map((tid) => lib.byId.get(tid)).filter(Boolean);
   viewState.list = list;
   viewState.context = p.name;
@@ -624,7 +624,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.18</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.19</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -711,7 +711,7 @@ export function openNpMoreSheet() {
   const track = player.current;
   const st = { rate: player.rate, sleep: player.sleep };
   openSheet({
-    title: 'Now playing',
+    title: t('sheetNowPlaying'),
     body: `
       <button class="opt" data-np="queue"><svg class="ico"><use href="#i-queue"/></svg>Queue</button>
       <button class="opt" data-np="lyrics"><svg class="ico"><use href="#i-note"/></svg>Lyrics</button>
@@ -827,11 +827,11 @@ export function openTrackMenu(track) {
           if (player.current?.id !== track.id) { const list = V_list(); const i = list.findIndex((t) => t.id === track.id); await (await import('./player.js')).setQueue(list, i < 0 ? 0 : i, 'Library'); }
           openLyricsSheet();
         }
-        if (act === 'queue-next') { player.queue.splice(player.index + 1, 0, track); toast('Playing next'); }
+        if (act === 'queue-next') { player.queue.splice(player.index + 1, 0, track); toast(t('tPlayingNext')); }
         if (act === 'add-playlist') openAddToPlaylist([track.id]);
         if (act === 'go-album') location.hash = `#/album/${encodeURIComponent(track.albumKey)}`;
         if (act === 'go-artist') location.hash = `#/artist/${encodeURIComponent(track.artistKey)}`;
-        if (act === 'remove') { const { removeTrack } = await import('./library.js'); await removeTrack(track.id); toast('Removed from library'); }
+        if (act === 'remove') { const { removeTrack } = await import('./library.js'); await removeTrack(track.id); toast(t('tRemovedFromLibrary')); }
       });
     },
   });
@@ -840,7 +840,7 @@ export function openTrackMenu(track) {
 export async function openAddToPlaylist(trackIds) {
   const pls = await listPlaylists();
   openSheet({
-    title: 'Add to playlist',
+    title: t('sheetAddPlaylist'),
     body: `${pls.map((p) => `<button class="opt" data-pl="${esc(p.id)}"><svg class="ico"><use href="#i-queue"/></svg>${esc(p.name)}<span class="val" style="margin-left:auto;color:var(--muted);font-size:12px">${p.trackIds.length}</span></button>`).join('')}
       <button class="opt" data-pl="__new"><svg class="ico"><use href="#i-plus"/></svg>New playlist</button>`,
     onMount: (body) => {
@@ -856,7 +856,7 @@ export async function openAddToPlaylist(trackIds) {
           toast(`Added to ${p.name}`);
         } else {
           await addToPlaylist(btn.dataset.pl, trackIds);
-          toast('Added to playlist');
+          toast(t('tAddedToPlaylist'));
         }
         closeSheet();
       });
@@ -873,7 +873,7 @@ export function openQueue() {
   </button>`).join('');
   openSheet({
     title: `Queue · ${player.queue.length} ${player.queue.length === 1 ? 'track' : 'tracks'}`,
-    body: rows || `<div class="empty"><p>Nothing queued.</p></div>`,
+    body: rows || `<div class="empty"><p>${t('emptyNothingQueued')}</p></div>`,
     onMount: (body) => {
       hydrateArt(body);
       body.addEventListener('click', (e) => {
@@ -889,7 +889,7 @@ export function openQueue() {
 export function openSpeedSheet() {
   const rates = [0.75, 1, 1.25, 1.5, 1.75, 2];
   openSheet({
-    title: 'Playback speed',
+    title: t('sheetSpeed'),
     body: rates.map((r) => `<button class="opt ${player.rate === r ? 'is-on' : ''}" data-rate="${r}">
       <svg class="ico"><use href="#i-speed"/></svg>${r === 1 ? 'Normal (1×)' : `${r}×`}
       <svg class="ico check" style="margin-left:auto"><use href="#i-check"/></svg></button>`).join(''),
@@ -907,7 +907,7 @@ export function openSpeedSheet() {
 export function openSleepSheet() {
   const opts = [[15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '1 hour']];
   openSheet({
-    title: 'Sleep timer',
+    title: t('sheetSleep'),
     body: `${opts.map(([m, label]) => `<button class="opt" data-sleep="${m}"><svg class="ico"><use href="#i-moon"/></svg>${label}</button>`).join('')}
       <button class="opt" data-sleep="track"><svg class="ico"><use href="#i-note"/></svg>End of track</button>
       ${player.sleep ? `<button class="opt" data-sleep="off" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-x"/></svg>Turn off timer</button>` : ''}`,
@@ -929,7 +929,7 @@ export function openSortSheet() {
   const sorts = [['title', 'Title'], ['artist', 'Artist'], ['album', 'Album'], ['added', 'Date added'], ['duration', 'Duration']];
   getSettings().then((s) => {
     openSheet({
-      title: 'Sort songs',
+      title: t('sheetSort'),
       body: sorts.map(([k, label]) => `<button class="opt ${s.sort === k ? 'is-on' : ''}" data-sort="${k}">
         <svg class="ico"><use href="#i-sort"/></svg>${label}
         <svg class="ico check" style="margin-left:auto"><use href="#i-check"/></svg></button>`).join('') +
@@ -982,7 +982,7 @@ export function openAlbumMenu(a) {
         const btn = e.target.closest('[data-am]');
         if (!btn) return;
         closeSheet();
-        if (btn.dataset.am === 'queue') { player.queue.splice(player.index + 1, 0, ...a.tracks); toast('Album queued'); }
+        if (btn.dataset.am === 'queue') { player.queue.splice(player.index + 1, 0, ...a.tracks); toast(t('tAlbumQueued')); }
         else {
           const shuffled = a.tracks.slice().sort(() => Math.random() - 0.5);
           import('./player.js').then(({ setQueue, toggleShuffle }) => { if (!player.shuffle) toggleShuffle(); setQueue(shuffled, 0, a.album); });
@@ -1002,7 +1002,7 @@ export function openEditInfo(track) {
       <input class="ef-in" id="${id}" value="${esc(value || '')}" placeholder="${esc(ph)}" dir="auto" autocapitalize="words" spellcheck="false">
     </label>`;
   openSheet({
-    title: 'Edit info',
+    title: t('sheetEdit'),
     body: `
       <div class="edit-form">
         ${field('efTitle', 'Title', track.title, 'Track title')}
@@ -1079,7 +1079,7 @@ export function openEditInfo(track) {
         if (!item) return;
         body.querySelector('#efCover').innerHTML = `<span class="track-art art-box"><img src="${esc(item.url)}" alt=""></span>`;
         pendingCover = await coverBlobFromUrl(item.url);
-        if (!pendingCover) toast('That cover could not be downloaded');
+        if (!pendingCover) toast(t('tCoverFailed'));
       });
     },
   });
@@ -1180,7 +1180,7 @@ export async function openEqualizerSheet() {
     ? `<p class="ef-note">This phone did not give Venx an audio session to shape, so the sliders will move but the sound will not change.</p>`
     : '';
   openSheet({
-    title: 'Equaliser',
+    title: t('sheetEqualiser'),
     body: `
       <div class="eq-wrap">
         <label class="eq-toggle">

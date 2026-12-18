@@ -136,7 +136,7 @@ async function walkDirectory(dir, prefix, out, depth) {
 // ---------- import: plain file picker / drag-drop ----------
 export async function importFiles(fileList, { label = 'Selected files' } = {}) {
   const files = Array.from(fileList).filter((f) => isAudioName(f.name));
-  if (!files.length) { toast('No audio files in that selection'); return 0; }
+  if (!files.length) { toast(t('tNoAudioSelection')); return 0; }
   const sourceId = `src_${hash(label + Date.now())}`;
   const source = { id: sourceId, kind: 'input', name: label, added: Date.now() };
   await db.put('sources', source);
@@ -208,7 +208,7 @@ async function ingestEntries(entries, { source, kind }) {
   if (batch.length) await saveTracks(batch);
   bus.emit('import', { phase: 'done', added, updated, total });
   bus.emit('library', lib);
-  if (added || updated) toast(added ? `Added ${added} ${added === 1 ? 'track' : 'tracks'}` : `Refreshed ${updated} tracks`, 2600);
+  if (added || updated) toast(added ? t('addedTracks')(added) : t('refreshed')(updated), 2600);
   queueDurations();
 }
 
@@ -544,12 +544,12 @@ export async function importNativeLibrary() {
   let found = await native.scan();
   if (found && !Array.isArray(found) && found.needsPermission) {
     const again = await native.requestPermission();
-    if (!again.ok) { toast('Access to your music was not granted'); return 0; }
+    if (!again.ok) { toast(t('tNoAccess')); return 0; }
     found = await native.scan();
   }
   if (!Array.isArray(found)) found = [];
   if (!found.length) {
-    toast('No audio files found in this phone\'s media library', 3200);
+    toast(t('tNoAudioPhone'), 3200);
     return 0;
   }
   const sourceId = 'src_native';
@@ -606,7 +606,7 @@ export async function importNativeLibrary() {
   }
   if (batch.length) await saveTracks(batch);
   bus.emit('library', lib);
-  toast(added ? `Added ${added} tracks from this device` : 'Library is already up to date');
+  toast(added ? t('addedDevice')(added) : t('libraryUpToDate'));
   return added;
 }
 

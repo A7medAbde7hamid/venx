@@ -86,7 +86,7 @@ export const seekUI = {
     // override the style, and the highlight must not lie about it
     const cur = state.kind || s.seek || 'ring';
     openSheet({
-      title: 'Seek control',
+      title: t('seekControl'),
       body: `<div class="seek-preview">
           <div class="sp-stage" id="spStage">${phoneMarkup(cur)}</div>
         </div>
