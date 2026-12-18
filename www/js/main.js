@@ -8,6 +8,7 @@ import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-u
 import { openLyricsPage, closeLyricsPage, lyricsTick as pageTick } from './lyrics-page.js';
 import { seekUI } from './seek.js';
 import { native } from './native.js';
+import { t, initLang, setLang, applyStatic, lang } from './i18n.js';
 
 const state = { route: { name: 'library' }, lastAccent: null, accentToken: 0 };
 
@@ -110,11 +111,11 @@ async function render(opts = {}) {
   $$('.navitem,.tab').forEach((b) => b.classList.toggle('is-on', b.dataset.nav === route.name));
 
   switch (route.name) {
-    case 'library': await V.renderLibrary(); $('#viewTitle').textContent = 'Library'; break;
-    case 'recent': V.renderRecent(); $('#viewTitle').textContent = 'Recently played'; break;
-    case 'favourites': V.renderFavourites(); $('#viewTitle').textContent = 'Favourites'; break;
-    case 'search': V.renderSearch(); $('#viewTitle').textContent = 'Search'; break;
-    case 'settings': await V.renderSettings(); $('#viewTitle').textContent = 'Settings'; break;
+    case 'library': await V.renderLibrary(); $('#viewTitle').textContent = t('library'); break;
+    case 'recent': V.renderRecent(); $('#viewTitle').textContent = t('recent'); break;
+    case 'favourites': V.renderFavourites(); $('#viewTitle').textContent = t('favourites'); break;
+    case 'search': V.renderSearch(); $('#viewTitle').textContent = t('search'); break;
+    case 'settings': await V.renderSettings(); $('#viewTitle').textContent = t('settings'); break;
     case 'album': V.renderAlbum(route.param); $('#viewTitle').textContent = V.albumTitleFor(route.param) || 'Album'; break;
     case 'artist': V.renderArtist(route.param); $('#viewTitle').textContent = V.artistNameFor(route.param) || 'Artist'; break;
     case 'folder': V.renderFolder(route.param); $('#viewTitle').textContent = 'Folder'; break;
@@ -481,6 +482,12 @@ async function handleAction(act, el) {
       V.renderSettings();
       break;
     }
+    case 'set-lang': {
+      await setLang(el.dataset.lang);
+      applyStatic();
+      await render();
+      break;
+    }
     case 'toggle-motion': {
       const s = await getSettings();
       await setSettings({ npMotion: s.npMotion === false });
@@ -736,6 +743,8 @@ async function loadDemo() {
 async function boot() {
   document.documentElement.classList.toggle('native', native.available());
   await openDB();
+  await initLang();
+  applyStatic();
   await applyTheme();
   await loadLibrary();
   initPlayer({ resolve: (t) => resolveUrl(t) });

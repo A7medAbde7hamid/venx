@@ -5,6 +5,7 @@ import { db, getSettings, setSettings, getMeta, setMeta } from './db.js';
 import { parseTags, shrinkArt, isAudioName, extOf } from './tags.js';
 import { bus, hash, toast } from './ui.js';
 import { native } from './native.js';
+import { t } from './i18n.js';
 
 export const lib = {
   tracks: [],
@@ -373,19 +374,19 @@ export function mixes() {
 
   const played = lib.tracks.filter((t) => t.playCount > 0).sort((a, b) => b.playCount - a.playCount);
   if (played.length >= 3) {
-    out.push({ id: 'repeat', title: 'On repeat', sub: 'Your most played', tracks: played.slice(0, 40), artId: played[0].artId });
+    out.push({ id: 'repeat', title: t('mixRepeat'), sub: t('mixRepeatSub'), tracks: played.slice(0, 40), artId: played[0].artId });
   }
 
   const forgotten = lib.tracks
     .filter((t) => t.playedAt && now - t.playedAt > 21 * 86400000)
     .sort((a, b) => a.playedAt - b.playedAt);
   if (forgotten.length >= 5) {
-    out.push({ id: 'forgotten', title: 'Not played in a while', sub: 'Over three weeks unheard', tracks: forgotten.slice(0, 40), artId: forgotten[0].artId });
+    out.push({ id: 'forgotten', title: t('mixForgotten'), sub: t('mixForgottenSub'), tracks: forgotten.slice(0, 40), artId: forgotten[0].artId });
   }
 
   const added = lib.tracks.slice().sort((a, b) => (b.added || 0) - (a.added || 0));
   if (added.length >= 5) {
-    out.push({ id: 'new', title: 'Recently added', sub: 'The newest files here', tracks: added.slice(0, 40), artId: added[0].artId });
+    out.push({ id: 'new', title: t('mixRecent'), sub: t('mixRecentSub'), tracks: added.slice(0, 40), artId: added[0].artId });
   }
 
   if (lib.tracks.length >= 12) {
@@ -393,7 +394,7 @@ export function mixes() {
       .map((t) => ({ t, r: hash(`${t.id}:${day}`) }))
       .sort((a, b) => a.r - b.r)
       .map((x) => x.t);
-    out.push({ id: 'daily', title: "Today's shuffle", sub: 'A new draw every day', tracks: shuffled.slice(0, 50), artId: shuffled[0].artId });
+    out.push({ id: 'daily', title: t('mixShuffle'), sub: t('mixShuffleSub'), tracks: shuffled.slice(0, 50), artId: shuffled[0].artId });
   }
   return out;
 }

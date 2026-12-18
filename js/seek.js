@@ -4,15 +4,16 @@
 import { seekFraction, player, position, duration } from './player.js';
 import { getSettings, setSettings, db } from './db.js';
 import { $, fmtTime, clamp, openSheet, closeSheet } from './ui.js';
+import { t } from './i18n.js';
 
 export const SHAPES = [
-  ['ring', 'Ring', 'A ring around the artwork that fills as it plays'],
-  ['arc', 'Arc', 'A wide arc under the artwork'],
-  ['wave', 'Wave', 'A waveform you can drag through'],
-  ['segments', 'Blocks', 'A rail of blocks that fill one at a time'],
-  ['playring', 'Play ring', 'A thin ring around the play button'],
-  ['side', 'Side bar', 'A vertical bar down the edge of the screen'],
-  ['bar', 'Bar', 'The plain straight line'],
+  ['ring', 'seekRing', 'A ring around the artwork that fills as it plays'],
+  ['arc', 'seekArc', 'A wide arc under the artwork'],
+  ['wave', 'seekWave', 'A waveform you can drag through'],
+  ['segments', 'seekSegments', 'A rail of blocks that fill one at a time'],
+  ['playring', 'seekPlayring', 'A thin ring around the play button'],
+  ['side', 'seekSide', 'A vertical bar down the edge of the screen'],
+  ['bar', 'seekBar', 'The plain straight line'],
 ];
 
 const state = { kind: 'ring', drag: false, peaks: [] };
@@ -90,8 +91,8 @@ export const seekUI = {
           <div class="sp-stage" id="spStage">${phoneMarkup(cur)}</div>
         </div>
         <div class="seek-grid">
-          ${SHAPES.map(([k, label]) => `<button class="seek-tile ${cur === k ? 'is-on' : ''}" data-seek-set="${k}">
-            <span class="st-prev">${previewMarkup(k, false)}</span><span class="st-label">${label}</span></button>`).join('')}
+          ${SHAPES.map(([k, key]) => `<button class="seek-tile ${cur === k ? 'is-on' : ''}" data-seek-set="${k}">
+            <span class="st-prev">${previewMarkup(k, false)}</span><span class="st-label">${t(key)}</span></button>`).join('')}
         </div>`,
       onMount: (host) => {
         host.addEventListener('click', async (e) => {

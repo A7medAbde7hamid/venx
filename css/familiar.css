@@ -673,3 +673,6 @@ body[data-playing="false"] #np .np-bg{ animation:none !important; }
 @media (prefers-reduced-motion: reduce){
   #np .np-art, #np .np-bg{ animation:none !important; }
 }
+
+/* in Arabic the count belongs after the word, not glued to it */
+.filter-chip i{ margin-left:0; margin-inline-start:6px; }

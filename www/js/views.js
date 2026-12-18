@@ -4,6 +4,7 @@ import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed
 import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt } from './ui.js';
 import { getSettings, setSettings } from './db.js';
+import { t } from './i18n.js';
 import { seekUI } from './seek.js';
 import { native } from './native.js';
 
@@ -195,8 +196,8 @@ export async function renderLibrary() {
   const tabs = [['songs', 'Tracks'], ['albums', 'Albums'], ['artists', 'Artists'], ['genres', 'Genres'], ['folders', 'Folders']];
   const head = `
     ${recent.length ? `<section class="section" style="margin-top:14px">
-      <div class="section-head"><h2 class="section-title">Recently played</h2>
-        <button class="section-link" data-nav="recent">See all</button></div>
+      <div class="section-head"><h2 class="section-title">${t('recentlyPlayed')}</h2>
+        <button class="section-link" data-nav="recent">${t('seeAll')}</button></div>
       <div class="scroller">${recent.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="recent">
         ${artBox(t, 'card-art')}
         <span class="card-title" dir="auto">${esc(t.title)}</span>
@@ -204,7 +205,7 @@ export async function renderLibrary() {
       </button>`).join('')}</div>
     </section>` : ''}
     ${mixList.length ? `<section class="section">
-      <div class="section-head"><h2 class="section-title">Made for you</h2></div>
+      <div class="section-head"><h2 class="section-title">${t('madeForYou')}</h2></div>
       <div class="scroller">${mixList.map((m) => `<button class="card mix-card" data-mix="${esc(m.id)}">
         ${artBox({ artId: m.artId, album: m.title, artist: m.sub }, 'card-art')}
         <span class="card-title">${esc(m.title)}</span>
@@ -212,12 +213,12 @@ export async function renderLibrary() {
       </button>`).join('')}</div>
     </section>` : ''}
     <div class="tabbar-top" role="tablist">
-      ${tabs.map(([k, label]) => `<button role="tab" data-seg="${k}" class="${s.view === k ? 'is-on' : ''}">${label}</button>`).join('')}
+      ${tabs.map(([k, label]) => `<button role="tab" data-seg="${k}" class="${s.view === k ? 'is-on' : ''}">${t(k)}</button>`).join('')}
       <button class="tab-sort" data-act="sort-sheet" aria-label="Sort"><svg class="ico"><use href="#i-sort"/></svg></button>
     </div>
-    <div class="lib-stats">${st.tracks.toLocaleString()} tracks · ${st.albums.toLocaleString()} albums · ${fmtTime(st.seconds)}</div>
+    <div class="lib-stats">${t('stats')(st.tracks.toLocaleString(), st.albums.toLocaleString(), fmtTime(st.seconds))}</div>
     ${s.view === 'songs' ? `<div class="filter-row">
-      ${[['all', 'All'], ['untagged', 'No album name'], ['nocover', 'No cover'], ['fav', 'Favourites']]
+      ${[['all', t('all')], ['untagged', t('noAlbum')], ['nocover', t('noCover')], ['fav', t('favourites')]]
         .map(([k, label]) => `<button class="filter-chip ${(s.filter || 'all') === k ? 'is-on' : ''}" data-filter="${k}">${label}<i>${counts[k].toLocaleString()}</i></button>`).join('')}
     </div>` : ''}
   `;
@@ -393,7 +394,7 @@ function drawSearchResults() {
     host.innerHTML = `
       <div class="section"><div class="section-head"><h2 class="section-title">Search your library</h2></div>
       <p style="color:var(--muted);font-size:13px;line-height:1.6">Everything is matched on this device, as you type. Titles, artists, albums, folders.</p></div>
-      ${recent.length ? `<div class="section"><div class="section-head"><h2 class="section-title">Recently played</h2></div>
+      ${recent.length ? `<div class="section"><div class="section-head"><h2 class="section-title">${t('recentlyPlayed')}</h2></div>
         <div class="scroller">${recent.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="recent">
           ${artBox(t, 'card-art')}
           <span class="card-title" dir="auto">${esc(t.title)}</span><span class="card-sub"><bdi dir="auto">${esc(t.artist)}</bdi></span></button>`).join('')}</div></div>` : ''}`;
@@ -538,9 +539,9 @@ export async function renderSettings() {
   const st = stats();
   const pls = await listPlaylists();
   const view = $('#view');
-  const themes = [['ink', 'Ink', '#0b0b10', '#f4f1ea', '#ce9e60'], ['amoled', 'AMOLED', '#000000', '#ffffff', '#deb06e'], ['porcelain', 'Porcelain', '#f2eee5', '#16140f', '#b06a2c'], ['dune', 'Dune', '#15100b', '#f6ead6', '#d6964e'], ['tide', 'Tide', '#06121a', '#e8f2f4', '#68beb2'], ['system', 'Auto', '#2a2a31', '#dcd8cf', '#ce9e60']];
+  const themes = [['ink', t('themeInk'), '#0b0b10', '#f4f1ea', '#ce9e60'], ['amoled', t('themeAmoled'), '#000000', '#ffffff', '#deb06e'], ['porcelain', t('themePorcelain'), '#f2eee5', '#16140f', '#b06a2c'], ['dune', t('themeDune'), '#15100b', '#f6ead6', '#d6964e'], ['tide', t('themeTide'), '#06121a', '#e8f2f4', '#68beb2'], ['system', t('themeAuto'), '#2a2a31', '#dcd8cf', '#ce9e60']];
   view.innerHTML = `
-    <div class="set-group"><h3>Appearance</h3>
+    <div class="set-group"><h3>${t('appearance')}</h3>
       <div class="set-card">
         <div class="theme-grid">
           ${themes.map(([k, label, bg, fg, ac]) => `<button class="theme-tile ${s.theme === k ? 'is-on' : ''}" data-theme-set="${k}">
@@ -548,41 +549,45 @@ export async function renderSettings() {
             <span class="theme-name">${label}</span></button>`).join('')}
         </div>
         <div class="accent-row">
-          <span class="accent-label">Accent</span>
+          <span class="accent-label">${t('language')}</span>
+          ${[['ar', 'العربية'], ['en', 'English']].map(([k, label]) => `<button class="accent-chip ${(s.lang || 'ar') === k ? 'is-on' : ''}" data-act="set-lang" data-lang="${k}" style="width:auto;padding:0 14px;border-radius:999px;font-size:12.5px;color:var(--text-dim)">${label}</button>`).join('')}
+        </div>
+        <div class="accent-row">
+          <span class="accent-label">${t('accent')}</span>
           ${[['auto', 'Theme'], ['blue', 'Blue'], ['brass', 'Brass'], ['rose', 'Rose'], ['moss', 'Moss'], ['ice', 'Ice'], ['clay', 'Clay'], ['art', 'Artwork']]
             .map(([k, label]) => `<button class="accent-chip ${(k === 'art' && s.accentFromArt) || (!s.accentFromArt && (s.accent === k || (k === 'auto' && (!s.accent || s.accent === 'auto')))) ? 'is-on' : ''}"
               data-accent-set="${k}" title="${label}"><i class="ac-${k}"></i></button>`).join('')}
         </div>
         <button class="set-row" data-act="seek-chooser">
           <svg class="ico"><use href="#i-speed"/></svg>
-          <span class="set-row-text"><b>Seek control</b><span>Seven shapes, all draggable</span></span>
-          <span class="val">${({ring:'Ring',arc:'Arc',wave:'Wave',segments:'Blocks',playring:'Play ring',side:'Side bar',bar:'Bar'})[s.seek || 'ring']}</span>
+          <span class="set-row-text"><b>${t('seekControl')}</b><span>${t('seekHint')}</span></span>
+          <span class="val">${({ring:t('seekRing'),arc:t('seekArc'),wave:t('seekWave'),segments:t('seekSegments'),playring:t('seekPlayring'),side:t('seekSide'),bar:t('seekBar')})[s.seek || 'ring']}</span>
         </button>
         <div class="set-row" style="display:block">
-          <b style="font-size:14px;font-weight:500">Now playing layout</b>
+          <b style="font-size:14px;font-weight:500">${t('layoutLabel')}</b>
           <div class="layout-pick">
             <button class="layout-tile ${(s.layout || 'cover') === 'cover' ? 'is-on' : ''}" data-layout-set="cover">
               <span class="layout-mock"><i class="lm-art"></i><i class="lm-line"></i><i class="lm-line short"></i><i class="lm-bar"></i></span>
-              <span>Cover</span></button>
+              <span>${t('layoutCover')}</span></button>
             <button class="layout-tile ${s.layout === 'console' ? 'is-on' : ''}" data-layout-set="console">
               <span class="layout-mock compact"><i class="lm-art sm"></i><i class="lm-line"></i><i class="lm-line short"></i><i class="lm-bar"></i><i class="lm-line"></i></span>
-              <span>Console</span></button>
+              <span>${t('layoutConsole')}</span></button>
           </div>
         </div>
         <button class="set-row" data-act="toggle-accent">
           <svg class="ico"><use href="#i-palette"/></svg>
-          <span class="set-row-text"><b>Colour from artwork</b><span>The accent follows the cover of what's playing. The background always does.</span></span>
+          <span class="set-row-text"><b>${t('accentArt')}</b><span>${t('accentArtHint')}</span></span>
           <span class="switch ${s.accentFromArt ? 'is-on' : ''}"></span>
         </button>
         <button class="set-row" data-act="toggle-motion">
           <svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Motion while playing</b><span>The cover drifts very slowly while a track plays. It stops the moment you pause.</span></span>
+          <span class="set-row-text"><b>${t('motion')}</b><span>${t('motionHint')}</span></span>
           <span class="switch ${s.npMotion === false ? '' : 'is-on'}"></span>
         </button>
       </div>
     </div>
 
-    <div class="set-group"><h3>Library</h3>
+    <div class="set-group"><h3>${t('libraryGroup')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-note"/></svg>
           <span class="set-row-text"><b>${st.tracks.toLocaleString()} tracks</b><span>${st.albums.toLocaleString()} albums · ${fmtTime(st.seconds)} · ${st.art.toLocaleString()} with artwork</span></span></div>
@@ -616,18 +621,18 @@ export async function renderSettings() {
       </div>
     </div>
 
-    <div class="set-group"><h3>About</h3>
+    <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.17</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.18</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
           <span class="set-row-text"><b>${fmtCount(pls.length, 'playlist')}</b><span>${esc(pls.map((p) => p.name).slice(0, 4).join(', '))}</span></span></div>` : ''}
         <button class="set-row" data-act="crash-log"><svg class="ico"><use href="#i-x"/></svg>
-          <span class="set-row-text"><b>Last crash</b><span>The stack trace from the last time the app closed on its own</span></span></button>
+          <span class="set-row-text"><b>${t('lastCrash')}</b><span>${t('lastCrashHint')}</span></span></button>
         <button class="set-row" data-act="diagnostics"><svg class="ico"><use href="#i-phone"/></svg>
-          <span class="set-row-text"><b>Device check</b><span>What the Android side sees: permission, media rows, player service</span></span></button>
+          <span class="set-row-text"><b>${t('deviceCheck')}</b><span>${t('deviceHint')}</span></span></button>
         <button class="set-row" data-act="clear-library"><svg class="ico"><use href="#i-trash"/></svg>
           <span class="set-row-text"><b style="color:#e0674f">Clear library</b><span>Forget the index. Your files are untouched.</span></span></button>
       </div>
