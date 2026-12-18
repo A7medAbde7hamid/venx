@@ -15,6 +15,12 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.58
+- The lyrics page glides between lines instead of jumping: an eased 380-620 ms
+  move, the sung line pinned to the centre, neighbours stepping down in size,
+  opacity and focus, a gradient mask at both edges, a four-second hold when the
+  reader scrolls by hand, and a close X instead of a chevron.
+
 ## 0.2.57
 - The cover job looks up untagged files by their folder name, since that is
   usually the artist, and skips generic folders like Download or Telegram.
