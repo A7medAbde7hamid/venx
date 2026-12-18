@@ -24,6 +24,11 @@ export const native = {
     }
   },
 
+  async takeIncomingFile() {
+    if (!this.available()) return { uri: '', name: '' };
+    try { return (await plugin().takeIncomingFile()) || { uri: '', name: '' }; } catch { return { uri: '', name: '' }; }
+  },
+
   async downloadUrl(url, name) {
     if (!this.available()) return { ok: false, reason: 'unavailable' };
     try { return (await plugin().downloadUrl({ url, name })) || { ok: false }; } catch (e) { return { ok: false, reason: 'network', error: String(e?.message || e) }; }

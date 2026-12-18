@@ -861,7 +861,7 @@ function wirePlayer() {
     if (icon) icon.setAttribute('href', v === 0 ? '#i-volume-off' : '#i-volume');
   });
   bus.on('rate', () => V.syncButtons());
-  bus.on('sleep', () => V.syncButtons());
+  bus.on('sleep', () => { V.syncButtons(); try { V.updateSleepChip(); } catch { /* no bar yet */ } });
   // Playing a track updates the recency lists, which changes the height of
   // everything above the track list. Keep the row the person tapped exactly
   // where it was on screen, whatever moved above it.
@@ -960,6 +960,13 @@ async function boot() {
   await applyTheme();
   await loadLibrary();
   initPlayer({ resolve: (t) => resolveUrl(t) });
+  try { const { resumeSleepAfterBackground } = await import('./player.js'); await resumeSleepAfterBackground(); } catch { /* no stored timer */ }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      import('./player.js').then((m) => m.resumeSleepAfterBackground?.()).catch(() => {});
+    }
+  });
   wire();
   wirePlayer();
   V.renderPlayerBar();
@@ -1000,11 +1007,33 @@ async function boot() {
     document.addEventListener('pointerdown', once, { once: true });
   }
 
+  // A file handed over from WhatsApp, Telegram or a file manager: import it
+  // rather than playing it once, so it is in the library next time.
+  const takeIncoming = async () => {
+    try {
+      const inc = await native.takeIncomingFile();
+      if (!inc?.uri) return;
+      toast(t('incomingImporting'), 3000);
+      const path = await native.stageFile(inc.uri);
+      if (!path) { toast(t('incomingFailed'), 4000); return; }
+      const src = window.Capacitor?.convertFileSrc ? window.Capacitor.convertFileSrc(path) : path;
+      const blob = await (await fetch(src)).blob();
+      const name = inc.name && /\.[a-z0-9]{2,4}$/i.test(inc.name) ? inc.name : 'shared-audio.mp3';
+      const file = new File([blob], name, { type: blob.type || 'audio/mpeg' });
+      const n = await importFiles([file], { label: 'Shared' });
+      if (n) { toast(t('tLinkDone')(n)); await loadLibrary(); await render(); }
+      else toast(t('incomingFailed'), 4000);
+    } catch { /* nothing shared, or it could not be read */ }
+  };
+  takeIncoming();
+
   // after the library and any first-run import have settled, record what this
   // install holds so the next launch can prove an upgrade kept it
   setTimeout(() => { import('./diag.js').then((d) => d.checkUpgrade()).catch(() => {}); }, 2500);
   setTimeout(() => runSelfCheck('launch'), 3500);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) runSelfCheck('resume'); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) runSelfCheck('resume');
+  });
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('sw', e));

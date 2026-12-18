@@ -751,6 +751,20 @@ public class VenxMediaPlugin extends Plugin {
     // A file downloaded by URL, straight to disk. The web layer cannot fetch a
     // Drive link (redirects, then CORS), so the phone does it and hands back a
     // path. HTML coming back instead of audio is the "not shared publicly" case.
+
+    // The file another app handed over, taken once and then forgotten.
+    @PluginMethod
+    public void takeIncomingFile(PluginCall call) {
+        JSObject ret = new JSObject();
+        String uri = MainActivity.pendingUri;
+        String name = MainActivity.pendingName;
+        MainActivity.pendingUri = null;
+        MainActivity.pendingName = null;
+        ret.put("uri", uri == null ? "" : uri);
+        ret.put("name", name == null ? "" : name);
+        call.resolve(ret);
+    }
+
     @PluginMethod
     public void downloadUrl(PluginCall call) {
         final String url = call.getString("url", "");

@@ -787,7 +787,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.49</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.50</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -810,6 +810,7 @@ export function renderPlayerBar() {
   if (!t) { bar.hidden = true; return; }
   bar.hidden = false;
   $('#pbTitle').textContent = t.title;
+  updateSleepChip();
   $('#pbArtist').textContent = [t.artist, t.album].filter(Boolean).join(' · ');
   const art = $('#pbArt');
   if (t.artId) {
@@ -1611,4 +1612,20 @@ export async function openWifiSheet() {
     // leaving the screen stops the server: it must never serve quietly
     onClose: () => { if (running) native.stopWifiTransfer(); },
   });
+}
+
+
+// A sleep timer that cannot be seen is a timer people forget they set, so the
+// player bar carries a quiet countdown while one is running.
+export function updateSleepChip() {
+  const el = document.getElementById('pbSleep');
+  if (!el) return;
+  const sl = player.sleep;
+  if (!sl) { el.hidden = true; return; }
+  el.hidden = false;
+  if (sl.mode === 'track') { el.textContent = t('sleepEndOfTrack'); return; }
+  const left = Math.max(0, sl.endsAt - Date.now());
+  const m = Math.floor(left / 60000);
+  const sec = Math.floor((left % 60000) / 1000);
+  el.textContent = `${m}:${String(sec).padStart(2, '0')}`;
 }

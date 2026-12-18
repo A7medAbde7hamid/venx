@@ -199,6 +199,12 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   // Loudness: apply the measured gain on top of the volume he set, without
   // changing the volume he set.
   applyGain(track);
+  // A track can remember its own speed.
+  if (typeof track.rate === 'number' && track.rate > 0 && track.rate !== player.rate) {
+    player.rate = track.rate;
+    applyRate();
+    bus.emit('rate', player.rate);
+  }
   if (isNative()) {
     try {
       const artUrl = await native.artDataUrl(track);
@@ -426,10 +432,17 @@ export function toggleMute() {
   else setVolume(player._lastVol || 0.7);
 }
 
-export function setRate(r) {
+export function setRate(r, { rememberForTrack = true } = {}) {
   player.rate = r;
   applyRate();
   setSettings({ rate: r });
+  // remembered per track, because a podcast at 1.5x is not the same wish as a
+  // song at 1.5x
+  const t = player.current;
+  if (rememberForTrack && t && r !== 1) {
+    t.rate = r;
+    import('./library.js').then((m) => m.updateTrackInfo([t.id], { rate: r })).catch(() => {});
+  }
   bus.emit('rate', r);
 }
 function applyRate() {
@@ -459,23 +472,55 @@ export function setSleep(minutes) {
     player.sleep = { mode: 'track' };
   } else {
     player.sleep = { mode: 'time', endsAt: Date.now() + minutes * 60000 };
+    setMeta('sleepEndsAt', player.sleep.endsAt).catch(() => {});
     player._sleepTimer = setInterval(() => {
       if (!player.sleep || player.sleep.mode !== 'time') return;
       const left = player.sleep.endsAt - Date.now();
       if (left <= 0) {
+        setVolume(1, { persist: false });
         pause();
         stopSleep();
         toast(t('sleepEnded'), 3000);
       } else {
+        // fade over the last five seconds instead of cutting the music off
+        if (left <= 5000) setVolume(Math.max(0.02, left / 5000), { persist: false });
         bus.emit('sleep', player.sleep);
       }
-    }, 1000);
+    }, 500);
   }
   bus.emit('sleep', player.sleep);
   toast(minutes === 'track' ? 'Stopping after this track' : `Sleep timer: ${minutes} min`, 1800);
 }
+// A sleep timer has to survive the app going to the background, where timers are
+// throttled. On the way back in, the stored deadline decides: if it has passed,
+// the music stops rather than resuming into the night.
+export async function resumeSleepAfterBackground() {
+  const endsAt = await getMeta('sleepEndsAt', 0);
+  if (!endsAt) return;
+  if (Date.now() >= endsAt) {
+    pause();
+    stopSleep();
+    return;
+  }
+  setSleepMinutesFromDeadline(endsAt);
+}
+
+function setSleepMinutesFromDeadline(endsAt) {
+  player.sleep = { mode: 'time', endsAt };
+  clearInterval(player._sleepTimer);
+  player._sleepTimer = setInterval(() => {
+    if (!player.sleep || player.sleep.mode !== 'time') return;
+    const left = player.sleep.endsAt - Date.now();
+    if (left <= 0) { setVolume(1, { persist: false }); pause(); stopSleep(); toast(t('sleepEnded'), 3000); return; }
+    if (left <= 5000) setVolume(Math.max(0.02, left / 5000), { persist: false });
+    bus.emit('sleep', player.sleep);
+  }, 500);
+  bus.emit('sleep', player.sleep);
+}
+
 export function stopSleep() {
   clearInterval(player._sleepTimer);
+  setMeta('sleepEndsAt', 0).catch(() => {});
   player.sleep = null;
   bus.emit('sleep', null);
 }
