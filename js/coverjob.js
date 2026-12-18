@@ -24,11 +24,19 @@ async function batteryLow() {
   } catch { return false; }
 }
 
+// What to look up. A file called "1" with no tags still lives in a folder that
+// is usually named after the artist, so the folder is the next best signal -
+// without it, most of an untagged library would never match anything.
 function query(t) {
-  const artist = t.artist && !/^<unknown>$/i.test(t.artist) ? t.artist.split(/[,/&]/)[0].trim() : '';
-  const album = t.album || '';
-  const title = t.title && !/^\d+$/.test(t.title) ? t.title : '';
-  return [artist, album || title].filter(Boolean).join(' ').trim();
+  const clean = (v) => (v && !/^<unknown>$/i.test(v) ? String(v).trim() : '');
+  const artist = clean(t.artist) ? clean(t.artist).split(/[,/&]/)[0].trim() : '';
+  const album = clean(t.album);
+  const title = t.title && !/^\d+$/.test(String(t.title).trim()) ? clean(t.title) : '';
+  const folder = String(t.folder || '').split('/').filter(Boolean).pop() || '';
+  const folderLooksLikeName = folder && !/^(music|download|downloads|telegram|whatsapp|audio|songs|recordings?)$/i.test(folder);
+  const who = artist || (folderLooksLikeName ? folder : '');
+  const what = album || title;
+  return [who, what].filter(Boolean).join(' ').trim();
 }
 
 export async function startCoverJob({ batch = Infinity } = {}) {
