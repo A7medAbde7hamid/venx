@@ -205,13 +205,13 @@ function wireLyricsSheet(host, track) {
       current = await put(before);
       renderPreview();
       openLyricsSheet();
-      toast('Nothing found for that name, kept the lyrics you had', 2200);
+      toast(t('lyrKeptOld'), 2200);
       return;
     }
     current = found;
     renderPreview();
     openLyricsSheet();
-    if (current.state === 'notfound') toast('Still nothing found for that name', 1800);
+    if (current.state === 'notfound') toast(t('lyrStillNone'), 1800);
   });
 
   // keep the active line in view while the song plays
@@ -316,7 +316,7 @@ export function openSyncScreen(track) {
     const what = act.dataset.sync;
     if (what === 'close') { clearInterval(tick); overlay.remove(); document.body.classList.remove('no-scroll'); }
     if (what === 'tap') {
-      if (nextIdx < 0) { toast('Every line has a time'); return; }
+      if (nextIdx < 0) { toast(t('lyrAllTimed')); return; }
       stamp(nextIdx, now());
     }
     if (what === 'undo') {
@@ -326,13 +326,13 @@ export function openSyncScreen(track) {
     if (what === 'play') { toggle(); overlay.querySelector('#syncPlayLabel').textContent = player.playing ? 'Pause' : 'Play'; }
     if (what === 'save') {
       const timed = lines.filter((l) => l.t != null).sort((a, b) => a.t - b.t);
-      if (!timed.length) { toast('No times set yet'); return; }
+      if (!timed.length) { toast(t('lyrNoTimes')); return; }
       current = await saveTiming(track, timed);
       clearInterval(tick);
       overlay.remove();
       document.body.classList.remove('no-scroll');
       renderPreview();
-      toast('Timing saved for this track', 2000);
+      toast(t('lyrTimingSaved'), 2000);
     }
   });
 }

@@ -1,4 +1,5 @@
 // Venx — the player. One audio element, a queue, and the small extras that
+import { t } from './i18n.js';
 // make a phone player feel finished: speed, volume, sleep timer, media keys.
 import { bus, clamp, fmtTime, toast, ensureArt } from './ui.js';
 import { getMeta, setMeta, getSettings, setSettings } from './db.js';
@@ -232,7 +233,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
           player.playing = true;
           syncPlayState();
           bus.emit('playback-error', `${player.lastError} (playing through the fallback)`);
-          toast('Playing through the fallback player', 3500);
+          toast(t('fallbackPlaying'), 3500);
           return;
         }
       } catch { /* fall through */ }
@@ -464,7 +465,7 @@ export function setSleep(minutes) {
       if (left <= 0) {
         pause();
         stopSleep();
-        toast('Sleep timer ended. Music stopped.', 3000);
+        toast(t('sleepEnded'), 3000);
       } else {
         bus.emit('sleep', player.sleep);
       }
