@@ -208,7 +208,9 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   const track = player.queue[player.index];
   if (!track) return;
   player.current = track;
-  bus.emit('track', track);
+  // The artwork must not run ahead of the sound: the row highlights and the
+  // player screen switch when the track is actually ready to play, not when it
+  // is tapped.
   setMediaSession(track);
   // Loudness: apply the measured gain on top of the volume he set, without
   // changing the volume he set.
@@ -228,6 +230,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
         artUrl, position: seek || 0,
       });
       if (!res?.ok) throw new Error(res?.message || 'native load failed');
+      bus.emit('track', track);
       player._pos = seek || 0;
       player._dur = track.duration || 0;
       player.playing = autoplay;

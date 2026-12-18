@@ -39,6 +39,20 @@
 
         </activity>
 
+        <receiver
+            android:name=".VenxWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.venx.music.WIDGET_PLAY_PAUSE" />
+                <action android:name="com.venx.music.WIDGET_NEXT" />
+                <action android:name="com.venx.music.WIDGET_PREV" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/venx_widget_info" />
+        </receiver>
+
         <service
             android:name=".MediaPlaybackService"
             android:exported="true"

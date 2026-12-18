@@ -1,0 +1,107 @@
+package com.venx.music;
+
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.os.Bundle;
+import android.widget.RemoteViews;
+
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.session.MediaController;
+import androidx.media3.session.SessionToken;
+
+/**
+ * The home-screen widget: what is playing, and the three controls people reach
+ * for. It talks to the same playback session as the app, so a tap here and a tap
+ * in the notification do exactly the same thing.
+ */
+public class VenxWidgetProvider extends AppWidgetProvider {
+
+    public static final String ACTION_PLAY_PAUSE = "com.venx.music.WIDGET_PLAY_PAUSE";
+    public static final String ACTION_NEXT = "com.venx.music.WIDGET_NEXT";
+    public static final String ACTION_PREV = "com.venx.music.WIDGET_PREV";
+
+    private static volatile String sTitle = "";
+    private static volatile String sArtist = "";
+    private static volatile boolean sPlaying = false;
+    private static volatile Bitmap sArt = null;
+
+    @Override
+    public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
+        for (int id : ids) manager.updateAppWidget(id, build(context));
+    }
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        super.onReceive(context, intent);
+        String action = intent.getAction();
+        if (ACTION_PLAY_PAUSE.equals(action) || ACTION_NEXT.equals(action) || ACTION_PREV.equals(action)) {
+            command(context, action);
+        }
+    }
+
+    private void command(Context context, String action) {
+        try {
+            SessionToken token = new SessionToken(context,
+                    new ComponentName(context, MediaPlaybackService.class));
+            com.google.common.util.concurrent.ListenableFuture<MediaController> future =
+                    new MediaController.Builder(context, token).buildAsync();
+            future.addListener(() -> {
+                try {
+                    MediaController controller = future.get();
+                    try {
+                        if (ACTION_NEXT.equals(action)) controller.seekToNextMediaItem();
+                        else if (ACTION_PREV.equals(action)) controller.seekToPreviousMediaItem();
+                        else if (controller.isPlaying()) controller.pause(); else controller.play();
+                    } finally {
+                        controller.release();
+                    }
+                } catch (Throwable ignored) { /* the widget tap did nothing, the app still works */ }
+            }, androidx.core.content.ContextCompat.getMainExecutor(context));
+        } catch (Throwable ignored) { /* a widget tap must never crash the app */ }
+    }
+
+    /** Called by the service whenever what is playing changes. */
+    public static void refresh(Context context, MediaMetadata meta, boolean playing, Bitmap art) {
+        if (meta != null) {
+            sTitle = meta.title == null ? "" : meta.title.toString();
+            sArtist = meta.artist == null ? "" : meta.artist.toString();
+        }
+        sPlaying = playing;
+        if (art != null) sArt = art;
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        int[] ids = manager.getAppWidgetIds(new ComponentName(context, VenxWidgetProvider.class));
+        for (int id : ids) manager.updateAppWidget(id, build(context));
+    }
+
+    private static RemoteViews build(Context context) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.venx_widget);
+        views.setTextViewText(R.id.widget_title, sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle);
+        views.setTextViewText(R.id.widget_artist, sArtist);
+        views.setImageViewResource(R.id.widget_play,
+                sPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
+        if (sArt != null) views.setImageViewBitmap(R.id.widget_art, sArt);
+        else views.setImageViewResource(R.id.widget_art, R.drawable.ic_stat_venx);
+
+        views.setOnClickPendingIntent(R.id.widget_play, pending(context, ACTION_PLAY_PAUSE, 1));
+        views.setOnClickPendingIntent(R.id.widget_next, pending(context, ACTION_NEXT, 2));
+        views.setOnClickPendingIntent(R.id.widget_prev, pending(context, ACTION_PREV, 3));
+
+        Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent openPi = PendingIntent.getActivity(context, 0, open,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        views.setOnClickPendingIntent(R.id.widget_art, openPi);
+        views.setOnClickPendingIntent(R.id.widget_title, openPi);
+        return views;
+    }
+
+    private static PendingIntent pending(Context context, String action, int code) {
+        Intent intent = new Intent(context, VenxWidgetProvider.class).setAction(action);
+        return PendingIntent.getBroadcast(context, code, intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+}

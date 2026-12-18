@@ -39,6 +39,9 @@ public class MediaPlaybackService extends MediaSessionService {
     private volatile boolean stateReady = false;
     private volatile boolean stateHasNext = false;
     private volatile boolean stateHasPrev = false;
+    private volatile long loadStartedAt = 0;
+    private volatile long firstAudioAt = 0;
+    private volatile long loadLatencyMs = -1;
     // Gapless is a claim we can measure instead of hope for: the wall-clock gap
     // between the previous item reaching its end and the next one starting.
     private volatile long nearEndAtMs = 0;
@@ -113,7 +116,13 @@ public class MediaPlaybackService extends MediaSessionService {
             }
             @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) { snapshot(); }
             @Override public void onPlaybackStateChanged(int playbackState) { snapshot(); }
-            @Override public void onIsPlayingChanged(boolean isPlaying) { snapshot(); }
+            @Override public void onIsPlayingChanged(boolean isPlaying) {
+                if (isPlaying && loadStartedAt > 0 && firstAudioAt == 0) {
+                    firstAudioAt = System.currentTimeMillis();
+                    loadLatencyMs = firstAudioAt - loadStartedAt;
+                }
+                snapshot();
+            }
         });
         snapshot();
     }
@@ -152,6 +161,16 @@ public class MediaPlaybackService extends MediaSessionService {
     // Called on the main thread only, from the player listener and from onStart.
     private void snapshot() {
         try {
+            // the widget mirrors whatever the session says, on the main thread
+            try {
+                androidx.media3.common.MediaMetadata meta = player.getMediaMetadata();
+                android.graphics.Bitmap art = null;
+                byte[] data = meta.artworkData;
+                if (data != null && data.length > 0) {
+                    art = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length);
+                }
+                VenxWidgetProvider.refresh(this, meta, player.isPlaying(), art);
+            } catch (Throwable ignored) { /* a widget update must never break playback */ }
             if (player == null) { stateReady = false; return; }
             statePlayWhenReady = player.getPlayWhenReady();
             statePlaybackState = player.getPlaybackState();
@@ -183,6 +202,8 @@ public class MediaPlaybackService extends MediaSessionService {
 
     public int sessionId() { return stateSessionId; }
     public boolean hasNext() { return stateHasNext; }
+    public void markLoadStart() { loadStartedAt = System.currentTimeMillis(); firstAudioAt = 0; loadLatencyMs = -1; }
+    public long loadLatency() { return loadLatencyMs; }
     public boolean hasPrev() { return stateHasPrev; }
 
     /** The measured gap across the last track change, in ms, or -1 if unknown. */

@@ -784,6 +784,8 @@ async function handleAction(act, el) {
       const hiddenCount = lib.hiddenCalls || 0;
       const hiddenList = (lib.hiddenFolders || []).slice(0, 4).map((h) => `${h.folder} (${h.n})`).join('، ');
       const settingsLine = `اللغة: ${st.lang === 'ar' ? 'العربية' : 'English'} · التسجيلات المخفية: ${hiddenCount} · تسوية الصوت: ${st.normalise === false ? 'مقفولة' : 'مفتوحة'}`;
+      const lat = typeof d.loadLatencyMs === 'number' ? d.loadLatencyMs : -1;
+      const latLine = lat >= 0 ? `زمن بدء الأغنية: ${lat} مللي ثانية` : 'زمن بدء الأغنية: لسه ما اتقاسش';
       const cardLine = `أزرار الكارت: ${d.hasNext ? 'التالي متاح' : 'التالي مش متاح'} · ${d.hasPrev ? 'السابق متاح' : 'السابق مش متاح'}`;
       const hiddenLine = hiddenList ? `مجلدات اتعاملت كتسجيلات: ${hiddenList}` : 'مفيش مجلدات تسجيلات مخفية';
       const gap = typeof d.transitionGapMs === 'number' ? d.transitionGapMs : -1;
@@ -805,6 +807,7 @@ async function handleAction(act, el) {
             <p>${esc(settingsLine)}</p>
             <p>${esc(hiddenLine)}</p>
             <p>${esc(cardLine)}</p>
+            <p>${esc(latLine)}</p>
             <p>${esc(upLine)}</p>
             <p>${esc(playLine)}</p>
             <p>${esc(eqLine)}</p>

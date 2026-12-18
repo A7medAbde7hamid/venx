@@ -230,6 +230,7 @@ public class VenxMediaPlugin extends Plugin {
         // the phone has a notification to show at all
         MediaPlaybackService svc = MediaPlaybackService.get();
         ret.put("session", svc == null ? "no service" : svc.describe());
+        ret.put("loadLatencyMs", svc == null ? -1 : svc.loadLatency());
         ret.put("hasNext", svc != null && svc.hasNext());
         ret.put("hasPrev", svc != null && svc.hasPrev());
         ret.put("transitionGapMs", svc == null ? -1 : svc.lastTransitionGap());
@@ -437,6 +438,7 @@ public class VenxMediaPlugin extends Plugin {
     @PluginMethod
     public void load(PluginCall call) {
         final JSObject ret = new JSObject();
+        try { MediaPlaybackService svc0 = MediaPlaybackService.get(); if (svc0 != null) svc0.markLoadStart(); } catch (Throwable ignored) {}
         if (!ensureService()) {
             ret.put("error", "service");
             ret.put("message", lastError != null ? lastError
@@ -524,6 +526,7 @@ public class VenxMediaPlugin extends Plugin {
     // the fallback; nothing here runs unless the setting turns it on.
     @PluginMethod
     public void setPlaylist(PluginCall call) {
+        try { MediaPlaybackService svc1 = MediaPlaybackService.get(); if (svc1 != null) svc1.markLoadStart(); } catch (Throwable ignored) {}
         final JSArray items = call.getArray("items");
         final int startIndex = call.getInt("startIndex", 0);
         final double position = call.getDouble("position", 0d);
