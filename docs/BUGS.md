@@ -2,7 +2,13 @@
 
 Open, worst first. Fixed items move to the changelog.
 
-## P1 — Playback may die with the screen off (open)
+## P1 — Playback may die with the screen off (fix in 0.2.26, unverified)
+
+The cause found by inspecting the built APK's manifest and the service start
+path: a `MediaController` only binds the service, and a bound service is torn
+down when its last client (the WebView) goes away. The plugin now also starts
+the service, declares `MediaButtonReceiver`, and reports notification
+permission. Still unverified on a device.
 
 Ahmed: no Venx card in the shade or on the lock screen, playback stops when the
 phone locks or the app is backgrounded. The native path exists but the app falls

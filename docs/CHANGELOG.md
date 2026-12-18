@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- Catalog search with 30-second previews, labelled preview-only.
+- Download a direct link, and download full tracks from Internet Archive.
+- Folders show their own name, a cover mosaic and no paths; disclosure chevrons
+  follow the reading direction.
+- Equaliser reports the session, whether it is native, and the levels the phone
+  actually holds; presets made audible on phone speakers.
+- Media service is started as well as bound, so it survives the screen locking;
+  media button receiver added; notification permission reported in Device check.
+
 - Covers for tracks that have none, fetched from a public catalog, written only
   where nothing exists, marked with their source and removable in one action.
 - Call recordings stay out of the library and the mixes, with a switch.

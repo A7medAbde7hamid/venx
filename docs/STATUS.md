@@ -22,9 +22,11 @@ on a phone.
 | Lyrics lookup + cache + negative cache | yes | yes (browser, network) | no |
 | Background tint from artwork | yes | yes (measured, contrast 17:1) | no |
 | Motion while playing | built, on a branch | yes (animation on/off, pause freezes) | no |
-| Native playback + media session | yes | not applicable | **no — the open question** |
+| Native playback + media session | yes (started, not only bound, since 0.2.26) | not applicable | **no — the open question** |
 | Media notification / lock screen card | yes (code) | not applicable | **no** |
-| Equaliser | yes | not applicable | no |
+| Equaliser | yes, reports session + levels read back | not applicable | no |
+| Catalog search + preview | yes | yes | no |
+| Download: direct link, Internet Archive | yes | yes (real file added) | no |
 | Pause/resume integrity | yes | not applicable | no |
 | Crash log write + read | yes | partial (write path) | no |
 | Import from media database | yes | no | no |
