@@ -1,4 +1,5 @@
 // Venx — the lyrics surface: a three-line preview under the artwork, a full
+import { t } from './i18n.js';
 // sheet with tap-to-seek, and the tap-to-sync screen that turns a plain text
 // lyric into a timed one by hand.
 import { player, seekTo, toggle, play, position } from './player.js';
@@ -127,6 +128,7 @@ function lyrTools(record) {
       ${record.state === 'synced' ? `<button class="chip-btn" data-lyr="minus"><svg class="ico"><use href="#i-prev"/></svg>0.1s</button>
       <button class="chip-btn" data-lyr="plus"><svg class="ico"><use href="#i-next"/></svg>0.1s</button>` : ''}
       <button class="chip-btn" data-lyr="retry"><svg class="ico"><use href="#i-refresh"/></svg>Search again</button>
+      <button class="chip-btn" data-lyr="lrcfile"><svg class="ico"><use href="#i-folder-plus"/></svg>${esc(t('loadLrc'))}</button>
       <button class="chip-btn" data-lyr="byname"><svg class="ico"><use href="#i-search"/></svg>Search by name</button>
     </div>
     ${record.source ? `<div class="lyr-src">${record.timedByHand ? 'Timing set by you' : `Source: ${esc(record.source)}`}${record.offset ? ` · offset ${record.offset > 0 ? '+' : ''}${record.offset.toFixed(1)}s` : ''}</div>` : ''}
@@ -158,6 +160,24 @@ function wireLyricsSheet(host, track) {
       current = await ensureLyrics(track, { force: true });
       renderPreview();
       openLyricsSheet();
+    }
+    if (what === 'lrcfile') {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.lrc,text/plain';
+      input.addEventListener('change', async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        const text = await file.text();
+        const { importLrcFile } = await import('./lyrics.js');
+        const rec = await importLrcFile(track, text);
+        if (!rec) { toast(t('lrcBad'), 3000); return; }
+        current = rec;
+        toast(t('lrcLoaded'), 2500);
+        openLyricsSheet();
+      });
+      input.click();
+      return;
     }
     if (what === 'byname') {
       // a file called "1" has nothing to search for, so ask what to look up

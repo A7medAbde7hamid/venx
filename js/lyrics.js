@@ -220,6 +220,18 @@ async function sidecar(track) {
   } catch { return null; }
 }
 
+// A file the person hands over themselves beats anything we could look up. It is
+// parsed the same way as a sidecar .lrc and cached for good.
+export async function importLrcFile(track, text) {
+  if (!track || !text) return null;
+  const synced = parseLrc(text);
+  const record = synced
+    ? { id: track.id, state: 'synced', lines: synced.lines, source: 'file', fetchedAt: Date.now() }
+    : { id: track.id, state: 'plain', plain: String(text), source: 'file', fetchedAt: Date.now() };
+  await put(record);
+  return record;
+}
+
 // ---------- public ----------
 export async function ensureLyrics(track, { force = false, query = null } = {}) {
   if (!track) return null;
