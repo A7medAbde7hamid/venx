@@ -555,6 +555,51 @@ async function handleAction(act, el) {
       await render();
       break;
     }
+    case 'backup': {
+      const { exportLibrary } = await import('./library.js');
+      const data = await exportLibrary();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `venx-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast(t('backupDone'), 3500);
+      break;
+    }
+    case 'restore': {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'application/json,.json';
+      input.addEventListener('change', async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        let data = null;
+        try { data = JSON.parse(await file.text()); } catch { toast(t('restoreBad'), 4000); return; }
+        const { restoreLibrary } = await import('./library.js');
+        const willTouch = (data?.tracks || []).length;
+        const { openSheet, closeSheet } = await import('./ui.js');
+        const ok = await new Promise((resolve) => {
+          openSheet({
+            title: t('restore'),
+            body: `<div class="bulk-edit"><p style="font-size:13.5px;line-height:1.6">${esc(t('restoreConfirm')(willTouch, 0))}</p>
+              <button class="btn btn-primary" id="restoreYes">${esc(t('restore'))}</button></div>`,
+            onMount: (host) => {
+              host.querySelector('#restoreYes')?.addEventListener('click', () => { closeSheet(); resolve(true); });
+            },
+            onClose: () => resolve(false),
+          });
+        });
+        if (!ok) return;
+        const res = await restoreLibrary(data);
+        if (!res.ok) { toast(t('restoreBad'), 4000); return; }
+        toast(t('restoreDone')(res.applied), 4500);
+        await render();
+      });
+      input.click();
+      break;
+    }
     case 'toggle-normalise': {
       const s = await getSettings();
       await setSettings({ normalise: s.normalise === false });
