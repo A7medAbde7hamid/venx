@@ -15,6 +15,13 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.89
+- Settings has sections you can jump between: a sticky strip of chips at the top
+  (Appearance, Library, Playback, This device, About) and the device rows in a
+  group of their own instead of buried at the end of About.
+- Every row on the tab was clicked end to end: each one opens a sheet, says what
+  happened, or flips a switch that is saved. No dead rows found.
+
 ## 0.2.88
 - Undo for removing tracks from the library and for deleting a playlist. The
   library removal keeps the whole record - tags, cover reference, play counts -

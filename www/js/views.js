@@ -820,7 +820,11 @@ export async function renderSettings() {
   try { pls = await listPlaylists(); } catch (e) { console.warn('playlists', e); }
   const themes = [['ink', t('themeInk'), '#0b0b10', '#f4f1ea', '#ce9e60'], ['amoled', t('themeAmoled'), '#000000', '#ffffff', '#deb06e'], ['porcelain', t('themePorcelain'), '#f2eee5', '#16140f', '#b06a2c'], ['dune', t('themeDune'), '#15100b', '#f6ead6', '#d6964e'], ['tide', t('themeTide'), '#06121a', '#e8f2f4', '#68beb2'], ['system', t('themeAuto'), '#2a2a31', '#dcd8cf', '#ce9e60']];
   view.innerHTML = `
-    <div class="set-group"><h3>${t('appearance')}</h3>
+    <div class="set-index">
+      ${[['g-look', t('appearance')], ['g-library', t('libraryGroup')], ['g-play', t('playbackGroup')], ['g-device', t('deviceGroup')], ['g-about', t('about')]]
+        .map(([id, label]) => `<button class="set-chip" data-goto="${id}">${esc(label)}</button>`).join('')}
+    </div>
+    <div class="set-group" id="g-look"><h3>${t('appearance')}</h3>
       <div class="set-card">
         <div class="theme-grid">
           ${themes.map(([k, label, bg, fg, ac]) => `<button class="theme-tile ${s.theme === k ? 'is-on' : ''}" data-theme-set="${k}">
@@ -923,7 +927,7 @@ export async function renderSettings() {
       </div>
     </div>
 
-    <div class="set-group"><h3>${t('libraryGroup')}</h3>
+    <div class="set-group" id="g-library"><h3>${t('libraryGroup')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-note"/></svg>
           <span class="set-row-text"><b>${st.tracks.toLocaleString()} tracks</b><span>${st.albums.toLocaleString()} albums · ${fmtTime(st.seconds)} · ${st.art.toLocaleString()} with artwork</span></span></div>
@@ -943,7 +947,7 @@ export async function renderSettings() {
       </div>
     </div>
 
-    <div class="set-group"><h3>Playback</h3>
+    <div class="set-group" id="g-play"><h3>${t('playbackGroup')}</h3>
       <div class="set-card">
         <button class="set-row" data-act="eq-sheet"><svg class="ico"><use href="#i-eq"/></svg>
           <span class="set-row-text"><b>Equaliser</b><span>Five bands, saved per device</span></span>
@@ -957,14 +961,19 @@ export async function renderSettings() {
       </div>
     </div>
 
-    <div class="set-group"><h3>${t('about')}</h3>
+    <div class="set-group" id="g-about"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.88</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.89</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
           <span class="set-row-text"><b>${fmtCount(pls.length, 'playlist')}</b><span>${esc(pls.map((p) => p.name).slice(0, 4).join(', '))}</span></span></div>` : ''}
+      </div>
+    </div>
+
+    <div class="set-group" id="g-device"><h3>${t('deviceGroup')}</h3>
+      <div class="set-card">
         <button class="set-row" data-act="crash-log"><svg class="ico"><use href="#i-x"/></svg>
           <span class="set-row-text"><b>${t('lastCrash')}</b><span>${t('lastCrashHint')}</span></span></button>
         <button class="set-row" data-act="diagnostics"><svg class="ico"><use href="#i-phone"/></svg>

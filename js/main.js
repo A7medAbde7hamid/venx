@@ -422,6 +422,17 @@ function wire() {
     }
     const genre = e.target.closest('[data-genre-key]');
     if (genre) { location.hash = `#/genre/${encodeURIComponent(genre.dataset.genreKey)}`; return; }
+    // Settings is long enough to need a way in: the chips jump to a section.
+    const goto = e.target.closest('[data-goto]');
+    if (goto) {
+      const el = document.getElementById(goto.dataset.goto);
+      if (el) {
+        const y = el.getBoundingClientRect().top + window.scrollY - 56;
+        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      }
+      return;
+    }
+
     const themeTile = e.target.closest('[data-theme-set]');
     if (themeTile) { await setSettings({ theme: themeTile.dataset.themeSet }); await applyTheme(); V.renderSettings(); return; }
 

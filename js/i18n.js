@@ -588,3 +588,6 @@ Object.assign(STR.ar, {
   tPlaylistDeleted: 'اتمسحت "{name}"',
   tPlaylistRestored: '"{name}" رجعت',
 });
+
+Object.assign(STR.en, { playbackGroup: 'Playback', deviceGroup: 'This device' });
+Object.assign(STR.ar, { playbackGroup: 'التشغيل', deviceGroup: 'التليفون' });
