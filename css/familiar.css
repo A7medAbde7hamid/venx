@@ -977,3 +977,13 @@ html[dir="rtl"] .scroller{
 
 .np-tool span{ white-space:nowrap; font-size:11px; }
 .np-row{ gap:40px; }
+
+/* the artwork sits in the optical middle of the screen, not at the top of a
+   column of leftovers */
+.np-body{ justify-content:flex-start; padding-top:3vh; }
+.np-art{ width:min(84vw,368px); max-width:min(84vw,368px); }
+.np-art-wrap{ margin:0 auto 22px; }
+.np-row{ margin-top:22px; }
+
+/* even space above and below: the block sits in the middle of what is left */
+.np-body{ justify-content:center; padding-top:0; }
