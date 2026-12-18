@@ -1,6 +1,6 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
-import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, keepOneOf } from './library.js';
+import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, keepOneOf } from './library.js';
 import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
@@ -554,6 +554,32 @@ export function renderAlbum(key) {
   viewState.vlist.set(a.tracks);
 }
 
+export async function openMergeArtistSheet(currentName) {
+  const list = artists().filter((a) => a.artist.toLowerCase() !== String(currentName).toLowerCase());
+  openSheet({
+    title: t('mergeArtist'),
+    body: `<p class="dup-safe">${esc(t('mergeArtistHint'))}</p>
+      <div class="dup-list">${list.slice(0, 200).map((a) => `
+        <div class="dup-row">
+          <div class="dup-text"><b dir="auto">${esc(a.artist)}</b><span>${esc(t('dupCount')(a.tracks.length))}</span></div>
+          <button class="btn btn-ghost" data-merge-into="${esc(a.artist)}">${esc(t('mergeInto'))}</button>
+        </div>`).join('')}</div>`,
+    onMount: (host) => {
+      host.addEventListener('click', async (ev) => {
+        const btn = ev.target.closest('[data-merge-into]');
+        if (!btn) return;
+        btn.disabled = true;
+        const into = btn.dataset.mergeInto;
+        const n = await mergeArtists(currentName, into);
+        closeSheet();
+        toast(t('mergedCount')(n), 3000);
+        location.hash = `#/artist/${encodeURIComponent(into.toLowerCase())}`;
+        bus.emit('library', null);
+      });
+    },
+  });
+}
+
 export function renderArtist(key) {
   const a = artists().find((x) => x.key === key);
   const view = $('#view');
@@ -569,6 +595,7 @@ export function renderArtist(key) {
       <div class="hero-actions">
         <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
         <button class="iconbtn" data-act="shuffle-list" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
+        <button class="iconbtn" data-act="merge-artist" data-name="${esc(a.artist)}" aria-label="${esc(t('mergeArtist'))}"><svg class="ico"><use href="#i-plus"/></svg></button>
       </div>
     </div>
   </div>
@@ -787,7 +814,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.52</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.53</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1001,7 +1028,10 @@ export function openTrackMenu(track) {
         if (act === 'queue-next') { player.queue.splice(player.index + 1, 0, track); toast(t('tPlayingNext')); }
         if (act === 'add-playlist') openAddToPlaylist([track.id]);
         if (act === 'go-album') location.hash = `#/album/${encodeURIComponent(track.albumKey)}`;
-        if (act === 'go-artist') location.hash = `#/artist/${encodeURIComponent(track.artistKey)}`;
+        if (act === 'go-artist') {
+          const first = (splitArtists(track.artist)[0] || track.artist || '').toLowerCase();
+          location.hash = `#/artist/${encodeURIComponent(first)}`;
+        }
         if (act === 'remove') { const { removeTrack } = await import('./library.js'); await removeTrack(track.id); toast(t('tRemovedFromLibrary')); }
       });
     },

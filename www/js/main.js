@@ -561,6 +561,11 @@ async function handleAction(act, el) {
       await render();
       break;
     }
+    case 'merge-artist': {
+      const el = document.querySelector('[data-act="merge-artist"]');
+      await V.openMergeArtistSheet(el?.dataset.name || '');
+      break;
+    }
     case 'wifi-transfer': { await V.openWifiSheet(); break; }
     case 'autoplay': { await V.openAutoPlaySheet(); break; }
     case 'duplicates': { await V.openDuplicatesSheet(); break; }

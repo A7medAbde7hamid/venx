@@ -519,15 +519,49 @@ export function mixes() {
 }
 
 
+// Files credit several people in one string: "Afroto/El Waili", "A & B",
+// "A feat. B". A person should find their artist once, so the credit is split
+// into names and the track belongs to each of them.
+const ARTIST_SPLIT = /\s*(?:\/|,|&|×|\+)\s*|\s+(?:feat\.?|ft\.?|featuring|with|x)\s+/i;
+export function splitArtists(credit) {
+  const raw = String(credit || '').trim();
+  if (!raw || /^<unknown>$/i.test(raw)) return [];
+  return [...new Set(raw.split(ARTIST_SPLIT).map((x) => x.trim()).filter(Boolean))];
+}
+
+// Merging is the manual counterpart to parsing: "Afroto", "AFROTO" and
+// "Afroto " are the same person, and no rule can be sure of that.
+export async function mergeArtists(fromName, intoName) {
+  const from = String(fromName || '').trim();
+  const into = String(intoName || '').trim();
+  if (!from || !into || from.toLowerCase() === into.toLowerCase()) return 0;
+  const touched = [];
+  for (const t of lib.tracks) {
+    const names = splitArtists(t.artist);
+    if (!names.some((n) => n.toLowerCase() === from.toLowerCase())) continue;
+    const next = [...new Set(names.map((n) => (n.toLowerCase() === from.toLowerCase() ? into : n)))];
+    t.artist = next.join(', ');
+    t.artistKey = t.artist.toLowerCase();
+    touched.push(t);
+  }
+  if (touched.length) await saveTracks(touched);
+  bus.emit('library', lib);
+  return touched.length;
+}
+
 export function artists() {
   const map = new Map();
   for (const t of lib.tracks) {
-    const key = t.artistKey || 'unknown';
-    if (!map.has(key)) map.set(key, { key, artist: t.artist || 'Unknown artist', artId: t.artId, tracks: [], albums: new Set() });
-    const a = map.get(key);
-    a.tracks.push(t);
-    if (!a.artId && t.artId) a.artId = t.artId;
-    a.albums.add(t.albumKey);
+    const names = splitArtists(t.artist);
+    const list = names.length ? names : ['Unknown artist'];
+    for (const name of list) {
+      const key = name.toLowerCase();
+      if (!map.has(key)) map.set(key, { key, artist: name, artId: t.artId, tracks: [], albums: new Set() });
+      const a = map.get(key);
+      if (!a.tracks.includes(t)) a.tracks.push(t);
+      if (!a.artId && t.artId) a.artId = t.artId;
+      a.albums.add(t.albumKey);
+    }
   }
   const out = Array.from(map.values());
   out.forEach((a) => { a.albumCount = a.albums.size; delete a.albums; });

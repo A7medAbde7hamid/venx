@@ -870,3 +870,6 @@ html[dir="rtl"] .scroller{
   margin-inline-start:8px; padding:1px 6px; border-radius:999px;
   background:rgba(255,255,255,.07); font-variant-numeric:tabular-nums;
 }
+
+/* the last row must not sit under the tab bar */
+#view{ padding-bottom:calc(var(--tab-h) + var(--safe-b) + 18px); }
