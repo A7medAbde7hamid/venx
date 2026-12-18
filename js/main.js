@@ -582,6 +582,10 @@ async function handleAction(act, el) {
       const playState = d.session && d.session !== 'no service'
         ? `Playback: ${d.session}${d.notificationPosted === true ? ', notification shown' : d.notificationPosted === false ? ', NO notification' : ''}${d.musicActive === true ? ', sound is live' : d.musicActive === false ? ', no sound' : ''}`
         : `Playback: the player service is not running${d.serviceError ? ` (${d.serviceError})` : ''}`;
+      const lastErr = sum.lastError;
+      const errLine = lastErr
+        ? `Last playback failure: ${lastErr.where} - ${String(lastErr.message).slice(0, 140)}${lastErr.track ? ` (${lastErr.track})` : ''}`
+        : 'Last playback failure: none recorded';
       const self = sum.self;
       const selfLine = self.last
         ? `Self check: ${self.count} recorded, last was ${self.last.reason === 'launch' ? 'at launch' : 'on return to the app'} - session ${self.last.session}, notification ${self.last.notification === true ? 'posted' : self.last.notification === false ? 'MISSING' : 'unknown'}, sound ${self.last.musicActive === true ? 'live' : self.last.musicActive === false ? 'silent' : 'unknown'}`
@@ -591,6 +595,7 @@ async function handleAction(act, el) {
         body: `<div class="diag-lines">
             <p>${esc(playState)}</p>
             <p>${esc(selfLine)}</p>
+            <p>${esc(errLine)}</p>
             <p>${esc(upLine)}</p>
             <p>${esc(playLine)}</p>
             <p>${esc(eqLine)}</p>

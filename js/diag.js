@@ -134,5 +134,6 @@ export function summary() {
   const play = playbackSummary();
   const eq = eqSummary();
   const self = selfCheckSummary();
-  return { upgrade, play, eq, self, total: read().length };
+  const errors = entries('playback-error');
+  return { upgrade, play, eq, self, errors: errors.length, lastError: errors.slice(-1)[0] || null, total: read().length };
 }

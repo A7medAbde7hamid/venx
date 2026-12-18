@@ -91,6 +91,7 @@ export function initPlayer({ resolve }) {
     });
     native.onError((msg) => {
       player.lastError = msg;
+      import('./diag.js').then((d) => d.log('playback-error', { where: 'native', message: msg })).catch(() => {});
       player.playing = false;
       syncPlayState();
       bus.emit('playback-error', msg);
@@ -213,6 +214,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
     } catch (err) {
       console.warn('native playback failed', err);
       player.lastError = String(err?.message || err);
+      import('./diag.js').then((d) => d.log('playback-error', { where: 'load', message: player.lastError, track: track?.title || null })).catch(() => {});
       // Last resort: stage the one track in cache and let the web view play it.
       // It keeps sound working while the app is on screen, and the error stays
       // visible so the native path can be fixed rather than hidden.
