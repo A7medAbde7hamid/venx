@@ -24,6 +24,8 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_PLAY_PAUSE = "com.venx.music.WIDGET_PLAY_PAUSE";
     public static final String ACTION_NEXT = "com.venx.music.WIDGET_NEXT";
     public static final String ACTION_PREV = "com.venx.music.WIDGET_PREV";
+    public static final String ACTION_SHUFFLE = "com.venx.music.WIDGET_SHUFFLE";
+    public static final String ACTION_REPEAT = "com.venx.music.WIDGET_REPEAT";
 
     private static volatile String sTitle = "";
     private static volatile String sArtist = "";
@@ -39,7 +41,8 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         String action = intent.getAction();
-        if (ACTION_PLAY_PAUSE.equals(action) || ACTION_NEXT.equals(action) || ACTION_PREV.equals(action)) {
+        if (ACTION_PLAY_PAUSE.equals(action) || ACTION_NEXT.equals(action) || ACTION_PREV.equals(action)
+                || ACTION_SHUFFLE.equals(action) || ACTION_REPEAT.equals(action)) {
             command(context, action);
         }
     }
@@ -56,6 +59,13 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                     try {
                         if (ACTION_NEXT.equals(action)) controller.seekToNextMediaItem();
                         else if (ACTION_PREV.equals(action)) controller.seekToPreviousMediaItem();
+                        else if (ACTION_SHUFFLE.equals(action)) controller.setShuffleModeEnabled(!controller.getShuffleModeEnabled());
+                        else if (ACTION_REPEAT.equals(action)) {
+                            int mode = controller.getRepeatMode();
+                            controller.setRepeatMode(mode == androidx.media3.common.Player.REPEAT_MODE_ALL
+                                    ? androidx.media3.common.Player.REPEAT_MODE_OFF
+                                    : androidx.media3.common.Player.REPEAT_MODE_ALL);
+                        }
                         else if (controller.isPlaying()) controller.pause(); else controller.play();
                     } finally {
                         controller.release();
@@ -83,19 +93,22 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_title, sTitle.isEmpty() ? context.getString(R.string.app_name) : sTitle);
         views.setTextViewText(R.id.widget_artist, sArtist);
         views.setImageViewResource(R.id.widget_play,
-                sPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play);
+                sPlaying ? R.drawable.ic_widget_pause : R.drawable.ic_widget_play);
         if (sArt != null) views.setImageViewBitmap(R.id.widget_art, sArt);
         else views.setImageViewResource(R.id.widget_art, R.drawable.ic_stat_venx);
 
         views.setOnClickPendingIntent(R.id.widget_play, pending(context, ACTION_PLAY_PAUSE, 1));
         views.setOnClickPendingIntent(R.id.widget_next, pending(context, ACTION_NEXT, 2));
         views.setOnClickPendingIntent(R.id.widget_prev, pending(context, ACTION_PREV, 3));
+        views.setOnClickPendingIntent(R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4));
+        views.setOnClickPendingIntent(R.id.widget_repeat, pending(context, ACTION_REPEAT, 5));
 
         Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent openPi = PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         views.setOnClickPendingIntent(R.id.widget_art, openPi);
         views.setOnClickPendingIntent(R.id.widget_title, openPi);
+        views.setOnClickPendingIntent(R.id.widget_artist, openPi);
         return views;
     }
 
