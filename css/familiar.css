@@ -1110,9 +1110,13 @@ html[dir="rtl"] .scroller{
 
 /* settings is long: a sticky strip of sections, so nothing needs hunting for */
 .set-index{
-  position:sticky; top:0; z-index:5; display:flex; gap:8px; overflow-x:auto;
+  /* docks under the title bar, which stays on top of it: a strip that slides
+     beneath a translucent header shows through as ghost text */
+  position:sticky; top:var(--topbar-h, 56px); z-index:19;
+  display:flex; gap:8px; overflow-x:auto;
   padding:8px 0 10px; margin:0 -2px;
   background:var(--bg);
+  border-bottom:1px solid transparent;
   -webkit-overflow-scrolling:touch; scrollbar-width:none;
 }
 .set-index::-webkit-scrollbar{ display:none; }

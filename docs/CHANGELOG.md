@@ -15,6 +15,13 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.90
+- The A-Z rail now appears on every alphabetically sorted list: tracks, albums
+  and artists, and folders once there are enough of them. One shared function,
+  so a grid jumps to the card itself and the virtual list jumps by row height.
+- Settings: the section strip docks under the title bar instead of sliding under
+  it, and This device now comes before About so the strip and the page agree.
+
 ## 0.2.89
 - Settings has sections you can jump between: a sticky strip of chips at the top
   (Appearance, Library, Playback, This device, About) and the device rows in a

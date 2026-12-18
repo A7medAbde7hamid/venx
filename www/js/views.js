@@ -191,20 +191,34 @@ function azRail(entries) {
     .join('')}</div>`;
 }
 
-function wireAzRail(root, mountEl, rowH = 61) {
-  const rail = root.querySelector('.az-rail');
-  if (!rail || !mountEl) return;
-  const jump = (btn) => {
-    const mount = mountEl;
-    const i = Number(btn.dataset.az);
-    if (!Number.isFinite(i)) return;
-    const top = mount.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: Math.max(0, top + i * rowH - 10), behavior: 'auto' });
-    rail.querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === btn));
-  };
+// One rail for every list that is sorted by name. A virtual list jumps by row
+// height; a grid finds the card itself, because a grid has no single row height
+// that survives a change of column count.
+function attachRail(view, items, keyOf, { rowH = 61, selector = null } = {}) {
+  const entries = azEntries(items, keyOf);
+  const letters = entries.filter((e) => e.letter !== '#');
+  const hashBucket = entries.find((e) => e.letter === '#');
+  const numericShare = hashBucket ? (items.length - hashBucket.index) / items.length : 0;
+  // a rail made of digits helps nobody: only show it when names are mostly words
+  if (items.length < 20 || letters.length < 6 || numericShare >= 0.6) return;
+  view.insertAdjacentHTML('beforeend', azRail(entries));
+  const rail = view.querySelector('.az-rail');
+  if (!rail) return;
   rail.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-az]');
-    if (btn) jump(btn);
+    if (!btn) return;
+    const i = Number(btn.dataset.az);
+    if (!Number.isFinite(i)) return;
+    if (selector) {
+      const els = view.querySelectorAll(selector);
+      els[i]?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    } else {
+      const mount = view.querySelector('#trackList') || view.querySelector('.tracks');
+      if (!mount) return;
+      const top = mount.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: Math.max(0, top + i * rowH - 10), behavior: 'auto' });
+    }
+    rail.querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === btn));
   });
 }
 
@@ -280,6 +294,7 @@ export async function renderLibrary() {
   if (s.view === 'albums') {
     const list = albums();
     view.innerHTML = `${head}<div class="grid-albums stagger">${list.map((a, i) => `<div style="--i:${Math.min(i, 10)}">${albumCard(a)}</div>`).join('')}</div>`;
+    attachRail(view, list, (a) => a.album, { selector: '[data-album-key]' });
     hydrateArt(view);
     wireRailPeek(view);
     return;
@@ -287,6 +302,7 @@ export async function renderLibrary() {
   if (s.view === 'artists') {
     const list = artists();
     view.innerHTML = `${head}<div class="grid-albums stagger">${list.map((a, i) => `<div style="--i:${Math.min(i, 10)}">${artistCard(a)}</div>`).join('')}</div>`;
+    attachRail(view, list, (a) => a.artist, { selector: '[data-artist-key]' });
     hydrateArt(view);
     wireRailPeek(view);
     return;
@@ -341,6 +357,7 @@ export async function renderLibrary() {
         <span class="card-sub">${t('playlistEmptyHint')}</span></button></div>`;
     const plCards = (playlists || []).map(plCard).join('') + plNew;
     view.innerHTML = `${head}<div class="grid-albums stagger">${plCards}${list.map(folderCard).join('')}</div>`;
+    attachRail(view, list, (f) => (f.name === '(root)' ? t('rootFolder') : f.name), { selector: '[data-folder-key]' });
     hydrateArt(view);
     wireRailPeek(view);
     return;
@@ -368,15 +385,7 @@ export async function renderLibrary() {
   if (viewState.vlist) viewState.vlist.destroy();
   viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
   viewState.vlist.set(list);
-  const entries = azEntries(list, (t) => t.title);
-  const letters = entries.filter((e) => e.letter !== '#');
-  const hashBucket = entries.find((e) => e.letter === '#');
-  const numericShare = hashBucket ? (list.length - hashBucket.index) / list.length : 0;
-  // a rail made of digits helps nobody: only show it when titles are mostly words
-  if (list.length > 40 && letters.length >= 6 && numericShare < 0.6) {
-    view.insertAdjacentHTML('beforeend', azRail(azEntries(list, (t) => t.title)));
-    wireAzRail(view, mount);
-  }
+  attachRail(view, list, (x) => x.title);
 }
 
 function onboarding() {
@@ -961,17 +970,6 @@ export async function renderSettings() {
       </div>
     </div>
 
-    <div class="set-group" id="g-about"><h3>${t('about')}</h3>
-      <div class="set-card">
-        <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.89</b><span>Local-first music player. Built for Ahmed.</span></span></div>
-        <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
-          <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
-        ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
-          <span class="set-row-text"><b>${fmtCount(pls.length, 'playlist')}</b><span>${esc(pls.map((p) => p.name).slice(0, 4).join(', '))}</span></span></div>` : ''}
-      </div>
-    </div>
-
     <div class="set-group" id="g-device"><h3>${t('deviceGroup')}</h3>
       <div class="set-card">
         <button class="set-row" data-act="crash-log"><svg class="ico"><use href="#i-x"/></svg>
@@ -982,7 +980,24 @@ export async function renderSettings() {
           <span class="set-row-text"><b style="color:#e0674f">Clear library</b><span>Forget the index. Your files are untouched.</span></span></button>
       </div>
     </div>
+    <div class="set-group" id="g-about"><h3>${t('about')}</h3>
+      <div class="set-card">
+        <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
+          <span class="set-row-text"><b>Venx 0.2.90</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+        <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
+          <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
+        ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
+          <span class="set-row-text"><b>${fmtCount(pls.length, 'playlist')}</b><span>${esc(pls.map((p) => p.name).slice(0, 4).join(', '))}</span></span></div>` : ''}
+      </div>
+    </div>
+
     <div style="height:20px"></div>`;
+  // the section strip has to know where the title bar ends, or it parks itself
+  // under it and the header's blur shows the chips through
+  requestAnimationFrame(() => {
+    const bar = document.querySelector('.topbar');
+    if (bar) document.documentElement.style.setProperty('--topbar-h', `${Math.round(bar.getBoundingClientRect().height)}px`);
+  });
 }
 
 // ---------- player bar + now playing ----------
