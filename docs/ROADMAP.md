@@ -41,4 +41,6 @@ confirmed by Ahmed with a screenshot of the shade).
 Written but unverified on a device: transfer from a computer over Wi-Fi, and
 start on connect (both need a phone to prove).
 
-Not started: Google Drive import, which waits for his authorisation.
+Done by link: pasting a Drive share link downloads the file into the library.
+Still waiting on him: browsing his whole Drive inside the app, which needs a
+Google sign-in he has not granted.

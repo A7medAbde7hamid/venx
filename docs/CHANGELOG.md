@@ -15,6 +15,11 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.49
+- Google Drive share links download into the library: the phone follows the
+  redirect, handles the virus-scan confirmation, and says plainly when a link is
+  not shared publicly.
+
 ## 0.2.48
 - Transfer from a computer over the local network: the phone serves a small
   upload page, files land in the library as they arrive, and the server stops
