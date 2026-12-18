@@ -44,8 +44,10 @@ function trackRow(t, i, { showArt = true, sub = null } = {}) {
   const subHtml = sub
     ? esc(sub)
     : `<bdi dir="auto">${esc(t.artist || '')}</bdi>${t.album ? `<span class="dot">·</span><bdi dir="auto">${esc(t.album)}</bdi>` : ''}`;
-  return `<div class="track ${playing ? 'is-playing' : ''}" data-track-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.title)} by ${esc(t.artist)}">
-    <span class="idx">${i + 1}</span>
+  // without artwork the row needs its own column set, or the text lands in the
+  // art column and gets squeezed to a few characters
+  return `<div class="track ${showArt ? '' : 'no-art'} ${playing ? 'is-playing' : ''}" data-track-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.title)} by ${esc(t.artist)}">
+    <span class="idx">${showArt ? i + 1 : (t.trackNo || i + 1)}</span>
     <span class="eq"><i></i><i></i><i></i></span>
     ${showArt ? artBox(t) : ''}
     <span class="track-meta">
@@ -118,6 +120,22 @@ export class VirtualList {
     mount.innerHTML = `<div style="height:${start * this.rowH}px"></div>${slice.map((t, i) => this.render(t, start + i)).join('')}<div style="height:${bottom}px"></div>`;
     hydrateArt(mount);
   }
+}
+
+// Album and artist pages list tracks that all share one cover, so the row is a
+// number, the text and the duration. Laid out with flex, not the grid the
+// library rows use, so nothing depends on an artwork column existing.
+function albumRow(t, i) {
+  const playing = player.current?.id === t.id;
+  return `<div class="track album-row ${playing ? 'is-playing' : ''}" data-track-id="${esc(t.id)}" role="button" tabindex="0" aria-label="${esc(t.title)} by ${esc(t.artist)}">
+    <span class="album-no">${t.trackNo || i + 1}</span>
+    <span class="track-meta">
+      <span class="track-name" dir="auto">${esc(t.title)}</span>
+      <span class="track-sub"><bdi dir="auto">${esc(t.artist || '')}</bdi></span>
+    </span>
+    <span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
+    <button class="track-more" data-act="track-menu" data-id="${esc(t.id)}" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>
+  </div>`;
 }
 
 // ---------- letter rail ----------
@@ -358,6 +376,16 @@ function drawSearchResults() {
 }
 
 // ---------- album / artist / folder / playlist ----------
+export function albumTitleFor(key) {
+  const a = albums().find((x) => x.key === key);
+  return a?.album || '';
+}
+
+export function artistNameFor(key) {
+  const a = artists().find((x) => x.key === key);
+  return a?.artist || '';
+}
+
 export function renderAlbum(key) {
   const a = albums().find((x) => x.key === key);
   const view = $('#view');
@@ -368,7 +396,7 @@ export function renderAlbum(key) {
     ${artBox({ artId: a.artId, album: a.album, artist: a.artist }, 'hero-art', 'i-disc')}
     <div>
       <h2 dir="auto">${esc(a.album)}</h2>
-      <div class="hero-meta">${esc(a.artist)}<span style="opacity:.4">·</span>${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(a.duration)}</div>
+      <div class="hero-meta">${esc(a.artist)}<span style="opacity:.4">·</span>${a.year ? `${esc(a.year)}<span style="opacity:.4">·</span>` : ''}${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(a.duration)}</div>
       <div class="hero-actions">
         <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
         <button class="iconbtn" data-act="shuffle-list" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
@@ -380,7 +408,7 @@ export function renderAlbum(key) {
   hydrateArt(view);
   const mount = $('#trackList');
   if (viewState.vlist) viewState.vlist.destroy();
-  viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i, { showArt: false }) });
+  viewState.vlist = new VirtualList(mount, { render: (t, i) => albumRow(t, i) });
   viewState.vlist.set(a.tracks);
 }
 
@@ -392,7 +420,7 @@ export function renderArtist(key) {
   viewState.context = a.artist;
   const albs = albums().filter((al) => a.tracks.some((t) => t.albumKey === al.key));
   view.innerHTML = `<div class="hero">
-    ${artBox({ artId: a.artId, album: a.artist, artist: a.artist }, 'hero-art', 'i-person')}
+    ${artBox({ artId: a.artId, album: a.artist, artist: a.artist }, 'hero-art round', 'i-person')}
     <div>
       <h2 dir="auto">${esc(a.artist)}</h2>
       <div class="hero-meta">${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtCount(albs.length, 'album')}</div>

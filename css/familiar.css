@@ -381,3 +381,26 @@ body:has(.az-rail) .track-end{ margin-right:16px; }
 .eq-preset.is-on{ border-color:var(--accent); color:var(--accent); }
 .diag-lines{ padding:14px 16px 4px; display:flex; flex-direction:column; gap:8px; }
 .diag-lines p{ font-size:13px; line-height:1.45; color:var(--text-dim); }
+
+/* album and artist pages: rows without artwork, tighter hero */
+.track.no-art{ grid-template-columns:26px 1fr auto; gap:10px; }
+.hero-art{ width:min(46vw,186px); margin-bottom:14px; }
+.hero h2{ font-size:30px; }
+.hero-actions .btn{ height:42px; }
+.hero-actions{ gap:8px; margin-top:14px; }
+
+/* album / artist track rows */
+.track.album-row{
+  display:flex; align-items:center; gap:12px; width:100%;
+  padding:9px 4px; border-radius:10px;
+}
+.album-no{
+  width:22px; flex:none; text-align:center; font-size:12px; color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+.track.album-row .track-meta{ flex:1 1 auto; min-width:0; }
+.track.album-row .track-name{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.track.album-row .track-dur{ flex:none; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.track.album-row .track-more{ flex:none; }
+.hero-art.round, .hero-art.round img, .hero-art.round .art-ph-layer{ border-radius:50%; }
+.hero-art.round{ margin-left:auto; margin-right:auto; }
