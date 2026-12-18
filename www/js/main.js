@@ -415,6 +415,8 @@ function wire() {
   $('#lyrFind').addEventListener('click', () => { closeLyricsPage(); openLyricsSheet(); });
   $('#npArt').addEventListener('click', () => openLyricsPage());
   $('#pbQueue').addEventListener('click', V.openQueue);
+  $('#npQueue').addEventListener('click', V.openQueue);
+  $('#npLyricsBtn').addEventListener('click', () => openLyricsPage());
   $('#npPlay').addEventListener('click', toggle);
   $('#pbPlay').addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
   $('#npNext').addEventListener('click', () => next());
@@ -425,7 +427,7 @@ function wire() {
   $('#pbShuffle').addEventListener('click', toggleShuffle);
   $('#npRepeat').addEventListener('click', cycleRepeat);
   $('#pbRepeat').addEventListener('click', cycleRepeat);
-  $('#npLike').addEventListener('click', async () => { if (player.current) { await toggleFavourite(player.current.id); V.syncButtons(); V.renderPlayerBar(); } });
+  $('#npLike')?.addEventListener('click', async () => { if (player.current) { await toggleFavourite(player.current.id); V.syncButtons(); V.renderPlayerBar(); } });
   $('#pbLike').addEventListener('click', async () => { if (player.current) { await toggleFavourite(player.current.id); V.syncButtons(); V.renderPlayerBar(); } });
 
   // seek bars
@@ -1049,7 +1051,9 @@ async function boot() {
     if (!document.hidden) runSelfCheck('resume');
   });
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // a bundled app update must never be served from an old shell cache
+  const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (!isNative && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('sw', e));
   }
 

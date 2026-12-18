@@ -15,6 +15,13 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.59
+- Tile names and counts are centred under their picture in every grid.
+- The installed app no longer registers the offline service worker, so a new
+  APK can never run the previous build's cached files; the web build's cache
+  version is bumped, and the rule is written down in ARCHITECTURE.md.
+- English strings that had leaked into the Arabic dictionary are Arabic again.
+
 ## 0.2.58
 - The lyrics page glides between lines instead of jumping: an eased 380-620 ms
   move, the sung line pinned to the centre, neighbours stepping down in size,

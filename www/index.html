@@ -36,6 +36,7 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
   <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 5.6v12.8M8 5.6v12.8"/><rect x="12.2" y="4.6" width="7.4" height="14.8" rx="1.8"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7.5h6M14 7.5h6M4 16.5h10M18 16.5h2"/><circle cx="12" cy="7.5" r="2.2"/><circle cx="16" cy="16.5" r="2.2"/></symbol>
   <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M3.4 8.2c0-1.2 1-2.2 2.2-2.2h3.1c.6 0 1.1.2 1.5.6l1.1 1.1h6.9c1.2 0 2.2 1 2.2 2.2v7.4c0 1.2-1 2.2-2.2 2.2H5.6c-1.2 0-2.2-1-2.2-2.2z"/><path d="M12 11.6v5M9.5 14.1h5"/></symbol>
+  <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M5 7h14M5 12h10M5 17h7"/><path d="M17.6 13.2c0 1.5-1.2 2.4-2.6 2.4" stroke-width="1.7"/></symbol>
   <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6.5h11M4 12h11M4 17.5h7"/><path d="M17.4 10.4v7.2" stroke-width="1.9"/><circle cx="15.6" cy="17.6" r="1.9" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4.5 9.4h3l4-3.2c.5-.4 1.3 0 1.3.7v10.2c0 .7-.8 1.1-1.3.7l-4-3.2h-3z"/><path d="M16 9a4.3 4.3 0 0 1 0 6M18.6 6.4a8 8 0 0 1 0 11.2"/></symbol>
   <symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M4.5 9.4h3l4-3.2c.5-.4 1.3 0 1.3.7v10.2c0 .7-.8 1.1-1.3.7l-4-3.2h-3z"/><path d="M16.4 9.6l4.2 4.8M20.6 9.6l-4.2 4.8"/></symbol>
@@ -160,14 +161,13 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
     <div class="np-art-wrap"><div class="np-art" id="npArt"><svg class="ico"><use href="#i-note"/></svg></div></div>
     <div class="np-titles">
       <div class="np-titles-text">
-        <h2 class="np-title" id="npTitle" dir="auto">Nothing playing</h2>
-        <p class="np-artist" id="npArtist" dir="auto"></p>
+        <h2 class="np-title" id="npTitle">Nothing playing</h2>
+        <p class="np-artist" id="npArtist"></p>
       </div>
-      <button class="iconbtn like" id="npLike" aria-label="Favourite"><svg class="ico"><use href="#i-heart"/></svg></button>
     </div>
     <div class="np-timeline">
       <div id="seekHost" class="seek-host"></div>
-      <div class="np-times"><span id="npCur">0:00</span><span id="npDur">0:00</span></div>
+      <div class="np-times" dir="ltr"><span id="npCur">0:00</span><span id="npDur">0:00</span></div>
     </div>
     <div class="np-controls">
       <button class="iconbtn side" id="npShuffle" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
@@ -175,6 +175,10 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
       <button class="playbtn" id="npPlay" aria-label="Play"><svg class="ico"><use href="#i-play"/></svg></button>
       <button class="iconbtn skip" id="npNext" aria-label="Next"><svg class="ico"><use href="#i-next"/></svg></button>
       <button class="iconbtn side" id="npRepeat" aria-label="Repeat"><svg class="ico"><use href="#i-repeat"/></svg></button>
+    </div>
+    <div class="np-row">
+      <button class="np-tool" id="npQueue" aria-label="Queue" data-i18n-label="queueLabel"><svg class="ico"><use href="#i-queue"/></svg><span data-i18n="queueLabel">Queue</span></button>
+      <button class="np-tool" id="npLyricsBtn" aria-label="Lyrics" data-i18n-label="lyricsLabel"><svg class="ico"><use href="#i-lyrics"/></svg><span data-i18n="lyricsLabel">Lyrics</span></button>
     </div>
   </div>
 </section>

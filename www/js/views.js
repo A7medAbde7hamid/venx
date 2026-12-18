@@ -825,7 +825,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.58</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.59</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -958,6 +958,8 @@ export async function updateNowPlaying(track) {
   $('#npArtist').textContent = track.artist;
   const source = sourceLabel(track);
   const fromEl = $('#npFrom');
+  const ql = document.querySelector('#npQueue span'); if (ql) ql.textContent = t('queueLabel');
+  const ll = document.querySelector('#npLyricsBtn span'); if (ll) ll.textContent = t('lyricsLabel');
   const srcEl = $('#npSource');
   if (srcEl) srcEl.textContent = source;
   if (fromEl) fromEl.hidden = !source;
