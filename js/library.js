@@ -68,14 +68,22 @@ export async function fixUntaggedTitles() {
 // are named "1", "2", "Call", they live in a Call folder, and they sit between
 // songs. They stay in the database, they just do not come into the library
 // unless the switch in Settings brings them back.
-const CALL_HINTS = /(^|[\\/\s_-])(call(s)?( recordings?)?|recordings?|callrecorder)([\\/\s_.-]|$)/i;
+// A phone's media database treats call recordings and voice memos as music.
+// They are not: they sit in folders called Call, Recordings or Voice Recorder,
+// they are named "1", "2" or "New Recording 3", and they have no artist. They
+// stay in the database and out of the library unless the switch brings them back.
+const RECORDING_FOLDER = /(^|[\\/])\s*(call(s)?( recordings?)?|recordings?|call ?recorder|voice ?recorder|voice ?memos?|recorder)\s*([\\/]|$)/i;
+const RECORDING_TITLE = /^(call|call recording|recording|record|voice ?note|voice ?memo|new recording( \d+)?|rec(ording)? ?\d+)$/i;
 export function isCallRecording(t) {
-  const name = `${t.name || ''} ${t.relPath || ''} ${t.folder || ''}`;
+  const path = `${t.relPath || ''} ${t.folder || ''}`.trim();
   const title = String(t.title || '').trim();
-  if (/^(call|call recording|record(ing)?)$/i.test(title)) return true;
-  if (CALL_HINTS.test(name)) return true;
-  // "1 - <unknown> - Call" style rows: a bare number with no artist and no album
-  if (/^\d{1,3}$/.test(title) && !t.album && (!t.artist || /^<unknown>$/i.test(t.artist)) && /call/i.test(name)) return true;
+  const name = String(t.name || '');
+  if (RECORDING_TITLE.test(title)) return true;
+  if (RECORDING_FOLDER.test(path)) return true;
+  // "New Recording 3.m4a", "rec_20240101.m4a" and similar file names
+  if (/^(new recording|voice ?\d*|rec(ording)?[_ -]?\d|call[_ -]?\d)/i.test(name)) return true;
+  // a bare number with no artist and no album living in a recording folder
+  if (/^\d{1,3}$/.test(title) && !t.album && (!t.artist || /^<unknown>$/i.test(t.artist)) && /call|record|voice/i.test(path)) return true;
   return false;
 }
 

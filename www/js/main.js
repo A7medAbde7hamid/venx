@@ -769,6 +769,9 @@ async function handleAction(act, el) {
       const notifLine = d.notificationsAllowed === false
         ? 'الإشعارات مرفوضة: الكارت على شاشة القفل مش هيظهر لحد ما تسمح بيها من إعدادات التليفون.'
         : d.notificationsAllowed === true ? 'الإشعارات مسموحة.' : '';
+      const st = await getSettings();
+      const hiddenCount = lib.hiddenCalls || 0;
+      const settingsLine = `اللغة: ${st.lang === 'ar' ? 'العربية' : 'English'} · التسجيلات المخفية: ${hiddenCount} · تسوية الصوت: ${st.normalise === false ? 'مقفولة' : 'مفتوحة'}`;
       const gap = typeof d.transitionGapMs === 'number' ? d.transitionGapMs : -1;
       const gapLine = gap >= 0
         ? `الانتقال بين الأغاني: ${gap} مللي ثانية${gap < 120 ? ' (متصل)' : ''}`
@@ -785,6 +788,7 @@ async function handleAction(act, el) {
             <p>${esc(errLine)}</p>
             ${notifLine ? `<p>${esc(notifLine)}</p>` : ''}
             <p>${esc(gapLine)}</p>
+            <p>${esc(settingsLine)}</p>
             <p>${esc(upLine)}</p>
             <p>${esc(playLine)}</p>
             <p>${esc(eqLine)}</p>
