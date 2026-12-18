@@ -211,7 +211,7 @@ export async function renderLibrary() {
     </section>` : ''}
     ${mixList.length ? `<section class="section">
       <div class="section-head"><h2 class="section-title">${t('madeForYou')}</h2></div>
-      <div class="scroller">${mixList.map((m) => `<button class="card mix-card" data-mix="${esc(m.id)}">
+      <div class="scroller">${mixList.map((m) => `<button class="card mix-card ${mixList.length === 1 ? 'is-solo' : ''}" data-mix="${esc(m.id)}">
         ${artBox({ artId: m.artId, album: m.title, artist: m.sub }, 'card-art')}
         <span class="card-title">${esc(m.title)}</span>
         <span class="card-sub">${esc(m.sub)}</span>
@@ -709,7 +709,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.31</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.32</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1364,8 +1364,36 @@ export async function openBulkEditSheet() {
       <label>${t('bulkArtist')}<input id="bulkArtist" type="text" dir="auto" placeholder=""></label>
       <label>${t('bulkAlbum')}<input id="bulkAlbum" type="text" dir="auto" placeholder=""></label>
       <button class="btn btn-primary" id="bulkApply">${t('bulkApply')} (${ids.length})</button>
+      <div class="bulk-cover">
+        <label>${t('bulkCover')}</label>
+        <div class="cat-search">
+          <input id="bulkCoverQuery" type="text" dir="auto" placeholder="${t('bulkCoverSearch')}">
+          <button class="btn btn-ghost" id="bulkCoverGo">${t('catalogSearch')}</button>
+        </div>
+        <div id="bulkCoverResults" class="cover-grid"></div>
+      </div>
     </div>`,
     onMount: (host) => {
+      host.querySelector('#bulkCoverGo')?.addEventListener('click', async () => {
+        const q = host.querySelector('#bulkCoverQuery').value.trim();
+        const box = host.querySelector('#bulkCoverResults');
+        if (!q) return;
+        box.innerHTML = `<p class="muted">…</p>`;
+        const hits = await searchCovers(q);
+        box.innerHTML = hits.slice(0, 12).map((h) => `<button class="cover-pick" data-cover-url="${esc(h.url)}"><img src="${esc(h.url)}" alt=""></button>`).join('');
+      });
+      host.querySelector('#bulkCoverResults')?.addEventListener('click', async (ev) => {
+        const btn = ev.target.closest('[data-cover-url]');
+        if (!btn) return;
+        btn.classList.add('is-busy');
+        const blob = await coverBlobFromUrl(btn.dataset.coverUrl);
+        if (!blob) { btn.classList.remove('is-busy'); return; }
+        const n = await setCoverFor(ids, blob);
+        closeSheet();
+        viewState.selected.clear();
+        toast(t('bulkCoverDone')(n));
+        bus.emit('library', null);
+      });
       host.querySelector('#bulkApply')?.addEventListener('click', async () => {
         const artist = host.querySelector('#bulkArtist').value.trim();
         const album = host.querySelector('#bulkAlbum').value.trim();

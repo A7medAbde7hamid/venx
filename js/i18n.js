@@ -62,7 +62,9 @@ const STR = {
     selectMode: 'اختيار متعدد', selectHint: 'اختار الأغاني اللي عايز تعدّلها',
     selectedCount: (n) => `${n} مختارة`, editSelected: 'عدّل البيانات', cancelSelect: 'إلغاء',
     bulkArtist: 'الفنان', bulkAlbum: 'الألبوم', bulkApply: 'طبّق على المختارة',
-    bulkDone: (n) => `اتعدّل ${n} أغنية`, selectAll: 'اختار الكل',
+    bulkDone: (n) => `اتعدّل ${n} أغنية`,
+    bulkCover: 'الغلاف', bulkCoverSearch: 'دوّر على غلاف', bulkCoverUse: 'استخدم الغلاف ده',
+    bulkCoverDone: (n) => `الغلاف اتغيّر لـ ${n} أغنية`, selectAll: 'اختار الكل',
 
     archiveTitle: 'من الأرشيف', archiveHint: 'مجموعات مجانية مسموح تنزيلها.',
     archiveDownload: 'نزّل', archiveNone: 'مفيش ملف صوت في الحتة دي',
@@ -212,7 +214,9 @@ const STR = {
     selectMode: 'Select tracks', selectHint: 'Pick the tracks you want to change',
     selectedCount: (n) => `${n} selected`, editSelected: 'Edit details', cancelSelect: 'Cancel',
     bulkArtist: 'Artist', bulkAlbum: 'Album', bulkApply: 'Apply to selected',
-    bulkDone: (n) => `Updated ${n} tracks`, selectAll: 'Select all',
+    bulkDone: (n) => `Updated ${n} tracks`,
+    bulkCover: 'Cover', bulkCoverSearch: 'Search a cover', bulkCoverUse: 'Use this cover',
+    bulkCoverDone: (n) => `Cover changed on ${n} tracks`, selectAll: 'Select all',
 
     archiveTitle: 'From the archive', archiveHint: 'Free collections you are allowed to download.',
     archiveDownload: 'Download', archiveNone: 'No audio file in that item',
