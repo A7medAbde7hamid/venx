@@ -15,6 +15,20 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.78
+- The catalog lives on the search screen: starting points when nothing is typed,
+  and a labelled catalog section under the library results when something is.
+- A widget tap always answers: it checks the service first, and opens the app if
+  it cannot act, then refreshes the card from the controller's own state.
+
+## 0.2.77
+- No raw translation key can reach a screen: a missing entry becomes readable
+  words, and the forty-two missing English entries are written.
+- The loudness pass measures real files: it hands the phone a media-store URI
+  instead of a relative path, which is why every track used to fail silently.
+- The Wi-Fi sheet is built around three states, with the address, code and QR
+  only while the server is up.
+
 ## 0.2.76
 - Tabs keep their own place, and a second tap on the active tab returns to that
   tab's home; the Library tab owns folders, artists, albums, genres and playlists.
