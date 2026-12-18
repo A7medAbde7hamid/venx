@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- Device check reports the media session, whether the notification is posted and
+  whether sound is live; a self check records the same facts at launch and on
+  every return to the app.
+- Untagged files named "1", "2", "3" take their folder name: "Z8Q · 1".
+- Motion while playing is built on a branch and waits for a coherent build.
+
 ## 0.2.16
 - The whole app takes a dark tint from the current cover; the anti-flash line in
   index.html no longer overrides it. Browser-verified.

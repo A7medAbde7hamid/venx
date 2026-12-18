@@ -18,11 +18,11 @@ Verification today depends on a person opening Device check. Needs a self-check
 that runs on launch and records: service started, session active, notification
 posted, audio focus held, playback survived background, crash log readable.
 
-## P2 — Untagged files read as "1", "2", "3" (open)
+## P2 — Untagged files read as "1", "2", "3" (fixed in code, unverified on a device)
 
-Most of the library has no tags. `fromFilename` strips a leading track number
-only when a separator follows it, so `1.mp3` keeps the digit as its title.
-Options are written up in `docs/untagged.md`.
+A one-off pass rewrites a title that is only a number to "Folder · number"
+(`Z8Q · 1`), keeping the original in `titleRaw`. Verified in the browser against
+seeded files; runs on the next launch on a phone.
 
 ## P2 — Mixed English and Arabic (open)
 
