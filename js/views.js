@@ -691,10 +691,18 @@ function loudLine() {
 }
 
 export async function renderSettings() {
-  const s = await getSettings();
-  const st = stats();
-  const pls = await listPlaylists();
   const view = $('#view');
+  // Paint at once. A tab that waits on three reads before it shows anything
+  // looks broken whenever one of them is slow, and on a large library it is.
+  view.innerHTML = `<div class="set-group"><h3>${t('appearance')}</h3>
+    <div class="set-card"><div class="set-row"><svg class="ico"><use href="#i-settings"/></svg>
+      <span class="set-row-text"><b>${t('settings')}</b><span>…</span></span></div></div></div>`;
+  let s = {};
+  let st = { tracks: 0, albums: 0, duration: 0 };
+  let pls = [];
+  try { s = (await getSettings()) || {}; } catch (e) { console.warn('settings', e); }
+  try { st = stats(); } catch (e) { console.warn('stats', e); }
+  try { pls = await listPlaylists(); } catch (e) { console.warn('playlists', e); }
   const themes = [['ink', t('themeInk'), '#0b0b10', '#f4f1ea', '#ce9e60'], ['amoled', t('themeAmoled'), '#000000', '#ffffff', '#deb06e'], ['porcelain', t('themePorcelain'), '#f2eee5', '#16140f', '#b06a2c'], ['dune', t('themeDune'), '#15100b', '#f6ead6', '#d6964e'], ['tide', t('themeTide'), '#06121a', '#e8f2f4', '#68beb2'], ['system', t('themeAuto'), '#2a2a31', '#dcd8cf', '#ce9e60']];
   view.innerHTML = `
     <div class="set-group"><h3>${t('appearance')}</h3>
@@ -825,7 +833,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.60</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.61</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>

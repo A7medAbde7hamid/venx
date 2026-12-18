@@ -138,5 +138,6 @@ export function summary() {
   const eq = eqSummary();
   const self = selfCheckSummary();
   const errors = entries('playback-error');
-  return { upgrade, play, eq, self, errors: errors.length, lastError: errors.slice(-1)[0] || null, total: read().length };
+  const jsErrors = entries('error');
+  return { upgrade, play, eq, self, errors: errors.length, lastError: errors.slice(-1)[0] || null, jsErrors: jsErrors.length, lastJsError: jsErrors.slice(-1)[0] || null, total: read().length };
 }

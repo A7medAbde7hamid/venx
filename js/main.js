@@ -559,7 +559,17 @@ async function handleAction(act, el) {
     }
     case 'set-lang': {
       await setLang(el.dataset.lang);
-      applyStatic();
+      // an error that kills a screen must leave a trace the app can show, because a
+  // silent failure is indistinguishable from "the button does nothing"
+  window.addEventListener('error', (e) => {
+    import('./diag.js').then((d) => d.log('error', { message: String(e.message || '').slice(0, 200), where: String(e.filename || '').slice(-40) })).catch(() => {});
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const m = e.reason && (e.reason.message || e.reason);
+    import('./diag.js').then((d) => d.log('error', { message: String(m || '').slice(0, 200), where: 'promise' })).catch(() => {});
+  });
+
+  applyStatic();
       await render();
       break;
     }
