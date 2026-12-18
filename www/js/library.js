@@ -93,6 +93,17 @@ export async function loadLibrary() {
   const settings = await getSettings();
   lib.tracks = settings.hideCalls === false ? tracks : tracks.filter((t) => !isCallRecording(t));
   lib.hiddenCalls = tracks.length - lib.tracks.length;
+  // Keep what was hidden, with its folder, so the app can say exactly which
+  // folders it treated as recordings instead of leaving it a mystery.
+  lib.hiddenFolders = settings.hideCalls === false ? [] : (() => {
+    const by = new Map();
+    for (const t of tracks) {
+      if (!isCallRecording(t)) continue;
+      const f = (t.relPath || t.folder || '').split('/').slice(-2).join('/') || '(root)';
+      by.set(f, (by.get(f) || 0) + 1);
+    }
+    return [...by.entries()].map(([folder, n]) => ({ folder, n })).sort((a, b) => b.n - a.n);
+  })();
   lib.sources = sources;
   lib.byId = new Map(tracks.map((t) => [t.id, t]));
   fpIndex.clear();

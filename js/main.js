@@ -771,7 +771,9 @@ async function handleAction(act, el) {
         : d.notificationsAllowed === true ? 'الإشعارات مسموحة.' : '';
       const st = await getSettings();
       const hiddenCount = lib.hiddenCalls || 0;
+      const hiddenList = (lib.hiddenFolders || []).slice(0, 4).map((h) => `${h.folder} (${h.n})`).join('، ');
       const settingsLine = `اللغة: ${st.lang === 'ar' ? 'العربية' : 'English'} · التسجيلات المخفية: ${hiddenCount} · تسوية الصوت: ${st.normalise === false ? 'مقفولة' : 'مفتوحة'}`;
+      const hiddenLine = hiddenList ? `مجلدات اتعاملت كتسجيلات: ${hiddenList}` : 'مفيش مجلدات تسجيلات مخفية';
       const gap = typeof d.transitionGapMs === 'number' ? d.transitionGapMs : -1;
       const gapLine = gap >= 0
         ? `الانتقال بين الأغاني: ${gap} مللي ثانية${gap < 120 ? ' (متصل)' : ''}`
@@ -789,6 +791,7 @@ async function handleAction(act, el) {
             ${notifLine ? `<p>${esc(notifLine)}</p>` : ''}
             <p>${esc(gapLine)}</p>
             <p>${esc(settingsLine)}</p>
+            <p>${esc(hiddenLine)}</p>
             <p>${esc(upLine)}</p>
             <p>${esc(playLine)}</p>
             <p>${esc(eqLine)}</p>
