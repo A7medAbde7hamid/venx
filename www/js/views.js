@@ -960,7 +960,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.86</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.87</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1173,7 +1173,7 @@ export function openTrackMenu(track) {
           const res = await shareStory(track);
           toast(res?.ok === false ? t('shareStoryFail') : t('shareStoryDone'), 3000);
         }
-        if (act === 'queue-next') { player.queue.splice(player.index + 1, 0, track); toast(t('tPlayingNext')); }
+        if (act === 'queue-next') { const { insertNext } = await import('./player.js'); await insertNext([track]); toast(t('tPlayingNext')); }
         if (act === 'add-playlist') openAddToPlaylist([track.id]);
         if (act === 'go-album') location.hash = `#/album/${encodeURIComponent(track.albumKey)}`;
         if (act === 'go-artist') {
@@ -1496,7 +1496,7 @@ export function openAlbumMenu(a) {
         const btn = e.target.closest('[data-am]');
         if (!btn) return;
         closeSheet();
-        if (btn.dataset.am === 'queue') { player.queue.splice(player.index + 1, 0, ...a.tracks); toast(t('tAlbumQueued')); }
+        if (btn.dataset.am === 'queue') { const { insertNext } = await import('./player.js'); await insertNext(a.tracks); toast(t('tAlbumQueued')); }
         else {
           const shuffled = a.tracks.slice().sort(() => Math.random() - 0.5);
           import('./player.js').then(({ setQueue, toggleShuffle }) => { if (!player.shuffle) toggleShuffle(); setQueue(shuffled, 0, a.album); });

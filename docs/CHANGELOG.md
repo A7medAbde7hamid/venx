@@ -15,6 +15,13 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.87
+- Queue edits now go through one path and land on the phone's own player.
+  "Play next" and the album menu used to change only the app's list, so the
+  track that played next was not the one the app had just promised. The phone
+  moves, inserts and removes single items rather than being re-sent the whole
+  queue, so a queue edit no longer restarts the current track.
+
 ## 0.2.86
 - Selecting tracks: press and hold a track to start, tap to add or remove, and
   the count is on the bar. The same bar works on albums, artists and folders,

@@ -594,6 +594,84 @@ public class VenxMediaPlugin extends Plugin {
         });
     }
 
+    // Queue edits happen on the phone's own player, not by re-sending the whole
+    // list. Re-sending restarts the current track; moving one item does not.
+    @PluginMethod
+    public void moveQueueItem(PluginCall call) {
+        final int from = call.getInt("from", -1);
+        final int to = call.getInt("to", -1);
+        onMain(() -> {
+            JSObject ret = new JSObject();
+            try {
+                ExoPlayer p = player();
+                int n = p == null ? 0 : p.getMediaItemCount();
+                if (p == null || from < 0 || to < 0 || from >= n || to >= n) {
+                    ret.put("ok", false); ret.put("error", "range"); call.resolve(ret); return;
+                }
+                p.moveMediaItem(from, to);
+                ret.put("ok", true);
+            } catch (Throwable e) {
+                ret.put("ok", false); ret.put("error", String.valueOf(e.getMessage()));
+            }
+            call.resolve(ret);
+        });
+    }
+
+    @PluginMethod
+    public void removeQueueItem(PluginCall call) {
+        final int index = call.getInt("index", -1);
+        onMain(() -> {
+            JSObject ret = new JSObject();
+            try {
+                ExoPlayer p = player();
+                int n = p == null ? 0 : p.getMediaItemCount();
+                if (p == null || index < 0 || index >= n) {
+                    ret.put("ok", false); ret.put("error", "range"); call.resolve(ret); return;
+                }
+                p.removeMediaItem(index);
+                ret.put("ok", true);
+            } catch (Throwable e) {
+                ret.put("ok", false); ret.put("error", String.valueOf(e.getMessage()));
+            }
+            call.resolve(ret);
+        });
+    }
+
+    @PluginMethod
+    public void insertQueueItems(PluginCall call) {
+        final JSArray items = call.getArray("items");
+        final int at = call.getInt("index", -1);
+        onMain(() -> {
+            JSObject ret = new JSObject();
+            try {
+                ExoPlayer p = player();
+                if (p == null || items == null || items.length() == 0) {
+                    ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return;
+                }
+                java.util.List<MediaItem> list = new java.util.ArrayList<>();
+                for (int i = 0; i < items.length(); i++) {
+                    org.json.JSONObject row = items.getJSONObject(i);
+                    String uri = row.optString("uri", null);
+                    if (uri == null || uri.isEmpty()) continue;
+                    MediaMetadata.Builder meta = new MediaMetadata.Builder()
+                            .setTitle(row.optString("title", ""))
+                            .setArtist(row.optString("artist", ""))
+                            .setAlbumTitle(row.optString("album", ""));
+                    list.add(new MediaItem.Builder().setUri(Uri.parse(uri)).setMediaMetadata(meta.build()).build());
+                }
+                if (list.isEmpty()) { ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return; }
+                int n = p.getMediaItemCount();
+                int index = at < 0 ? n : Math.min(at, n);
+                p.addMediaItems(index, list);
+                ret.put("ok", true);
+                ret.put("count", list.size());
+            } catch (Throwable e) {
+                ret.put("ok", false); ret.put("error", String.valueOf(e.getMessage()));
+            }
+            call.resolve(ret);
+        });
+    }
+
     @PluginMethod
     public void skipToIndex(PluginCall call) {
         final int index = call.getInt("index", 0);

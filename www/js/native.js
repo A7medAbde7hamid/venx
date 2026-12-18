@@ -208,6 +208,18 @@ export const native = {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().setPlaylist({ items, startIndex, position }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
+  async moveQueueItem(from, to) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().moveQueueItem({ from, to }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+  async removeQueueItem(index) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().removeQueueItem({ index }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+  async insertQueueItems(index, items) {
+    if (!this.available()) return { ok: false, error: 'web' };
+    try { return await plugin().insertQueueItems({ index, items }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
   async skipToIndex(index) {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().skipToIndex({ index }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }

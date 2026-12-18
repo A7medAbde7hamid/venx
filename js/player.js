@@ -492,11 +492,37 @@ export function cycleRepeat() {
 // Reordering the list without telling the player would leave two orders that
 // disagree, so the player is re-sent the whole queue with the current track's
 // new index and the position it is already at.
+function nativeItem(t) {
+  return {
+    uri: t.uri || `content://media/external/audio/media/${t.nativeId}`,
+    title: t.title || '', artist: sessionArtist(t), album: t.album || '', artUrl: '',
+  };
+}
+
+// The one place a queue edit becomes real. Every screen goes through these, so
+// the list on screen and the queue on the phone cannot drift apart.
+export async function insertNext(tracks) {
+  const add = (tracks || []).filter(Boolean);
+  if (!add.length) return 0;
+  const at = player.index + 1;
+  player.queue.splice(at, 0, ...add);
+  if (native.available()) {
+    const res = await native.insertQueueItems(at, add.map(nativeItem));
+    if (!res?.ok) await pushQueueToPlayer();
+  }
+  bus.emit('queue', player.queue);
+  return add.length;
+}
+
 export async function addToQueue(tracks) {
   const add = (tracks || []).filter(Boolean);
   if (!add.length) return 0;
+  const at = player.queue.length;
   player.queue = player.queue.concat(add);
-  await pushQueueToPlayer();
+  if (native.available()) {
+    const res = await native.insertQueueItems(at, add.map(nativeItem));
+    if (!res?.ok) await pushQueueToPlayer();
+  }
   bus.emit('queue', player.queue);
   return add.length;
 }
@@ -511,7 +537,10 @@ export async function reorderQueue(from, to) {
   player.queue = q;
   const at = current ? q.indexOf(current) : 0;
   player.index = at < 0 ? 0 : at;
-  await pushQueueToPlayer();
+  if (native.available()) {
+    const res = await native.moveQueueItem(from, to);
+    if (!res?.ok) await pushQueueToPlayer();
+  }
   bus.emit('queue', player.queue);
   return true;
 }
@@ -525,7 +554,10 @@ export async function removeFromQueue(i) {
   player.queue = q;
   if (wasCurrent) { player.index = Math.min(i, q.length - 1); }
   else if (i < player.index) player.index -= 1;
-  await pushQueueToPlayer();
+  if (native.available()) {
+    const res = await native.removeQueueItem(i);
+    if (!res?.ok) await pushQueueToPlayer();
+  }
   bus.emit('queue', player.queue);
   return true;
 }
@@ -534,11 +566,7 @@ async function pushQueueToPlayer() {
   try {
     if (!native.available()) return;
     const pos = player._pos || 0;
-    const items = player.queue.map((t) => ({
-      uri: t.uri || `content://media/external/audio/media/${t.nativeId}`,
-      title: t.title || '', artist: sessionArtist(t), album: t.album || '', artUrl: '',
-    }));
-    await native.setPlaylist(items, player.index, Math.round(pos * 1000));
+    await native.setPlaylist(player.queue.map(nativeItem), player.index, Math.round(pos * 1000));
   } catch { /* the list stays right even if the phone refuses */ }
 }
 
