@@ -559,13 +559,23 @@ async function handleAction(act, el) {
     case 'backup': {
       const { exportLibrary } = await import('./library.js');
       const data = await exportLibrary();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `venx-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      const text = JSON.stringify(data, null, 2);
+      const name = `venx-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      // On the phone the file goes through the share sheet: the WebView download
+      // path fails silently, and a backup he believes in but does not have is
+      // worse than no backup at all.
+      const shared = native.available()
+        ? await native.shareFile({ name, data: text, mime: 'application/json', title: t('backup') })
+        : { ok: false };
+      if (!shared.ok) {
+        const blob = new Blob([text], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
       toast(t('backupDone'), 3500);
       break;
     }

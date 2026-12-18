@@ -24,6 +24,16 @@ export const native = {
     }
   },
 
+  async shareFile({ name, data, base64, mime, title }) {
+    if (!this.available()) return { ok: false, error: 'Not running on Android' };
+    try {
+      const res = await plugin().shareFile({ name, data, base64, mime, title });
+      return res || { ok: false };
+    } catch (e) {
+      return { ok: false, error: String(e?.message || e) };
+    }
+  },
+
   async analyseLoudness(path, maxSeconds = 25) {
     if (!this.available()) return { ok: false, error: 'Not running on Android' };
     try {

@@ -736,6 +736,49 @@ public class VenxMediaPlugin extends Plugin {
     // normalisation honest: the number comes from the audio, not from a tag the
     // file probably does not carry. Runs on a worker thread with a hard ceiling,
     // so a bad file costs one skipped track and never the app.
+
+    // Hand a file to the rest of the phone through the share sheet. The WebView
+    // download path is unreliable on Android and fails silently, which is the
+    // worst way to fail when the user believes they just made a backup.
+    @PluginMethod
+    public void shareFile(PluginCall call) {
+        final String name = call.getString("name", "venx-file");
+        final String text = call.getString("data", "");
+        final String base64 = call.getString("base64", null);
+        final String mime = call.getString("mime", "application/octet-stream");
+        final String dialogTitle = call.getString("title", "");
+        onMain(() -> {
+            JSObject ret = new JSObject();
+            try {
+                java.io.File dir = new java.io.File(getContext().getCacheDir(), "share");
+                if (!dir.exists()) dir.mkdirs();
+                java.io.File out = new java.io.File(dir, name);
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+                if (base64 != null) {
+                    fos.write(android.util.Base64.decode(base64, android.util.Base64.DEFAULT));
+                } else {
+                    fos.write(text.getBytes("UTF-8"));
+                }
+                fos.close();
+                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                        getContext(), getContext().getPackageName() + ".fileprovider", out);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType(mime);
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(send, dialogTitle);
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(chooser);
+                ret.put("ok", true);
+                ret.put("path", out.getAbsolutePath());
+            } catch (Throwable t) {
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+            }
+            call.resolve(ret);
+        });
+    }
+
     @PluginMethod
     public void analyseLoudness(PluginCall call) {
         final String path = call.getString("path", "");

@@ -741,7 +741,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.36</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.37</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1450,7 +1450,7 @@ export async function openDuplicatesSheet() {
   if (!groups.length) { toast(t('dupNone')); return; }
   openSheet({
     title: t('duplicates'),
-    body: `<div class="dup-list">${groups.slice(0, 30).map((g, i) => `
+    body: `<p class="dup-safe">${esc(t('dupSafe'))}</p><div class="dup-list">${groups.slice(0, 30).map((g, i) => `
       <div class="dup-row" data-dup="${i}">
         <div class="dup-text">
           <b dir="auto">${esc(g[0].title)}</b>
