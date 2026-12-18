@@ -60,3 +60,25 @@ session object exists. That row answers which of the three it is:
 
 The WebView fallback is deliberate and must stay: it is what keeps sound working
 while the native path is broken, and it is how the browser preview plays at all.
+
+## Manifest audit of the built APK (0.2.26)
+
+Read from the artifact with `aapt2 dump xmltree --file AndroidManifest.xml`, not
+from the source manifest.
+
+1. **POST_NOTIFICATIONS** — declared, and requested at runtime together with the
+   audio permission on Android 13+. If it is declined the app still plays but no
+   card appears, and Device check now says so in plain Arabic.
+2. **Foreground service type** — `foregroundServiceType=0x00000002`
+   (mediaPlayback), with `FOREGROUND_SERVICE` and
+   `FOREGROUND_SERVICE_MEDIA_PLAYBACK` both present in the merged manifest.
+3. **Service and receiver** — `MediaPlaybackService` declared, exported, with the
+   `androidx.media3.session.MediaSessionService` intent filter. The
+   `MediaButtonReceiver` was **missing** and is now declared with the
+   `MEDIA_BUTTON` filter, so headset and Bluetooth buttons reach the session.
+4. **Foreground timing** — the real gap. A `MediaController` only binds the
+   service; a bound service can be torn down as soon as its last client goes
+   away, which is what happens when the screen locks and the WebView lets go.
+   The plugin now also calls `startService` after the controller connects, so
+   the service is a started service and Media3 promotes it to foreground when
+   playback begins.
