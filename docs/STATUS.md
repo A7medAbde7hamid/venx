@@ -32,6 +32,13 @@ on a phone.
 | Lyrics timing offset per track | yes | yes (control renders, saves per track) | no |
 | Audio interruptions (calls, other apps) | yes (counts focus loss and resume) | yes (line renders) | **no — needs a real call** |
 | Multi-select + bulk actions | yes (press and hold, containers, queue/playlist/tags/edit/delete) | yes (3 selected, queue added 3, album took 3) | no |
+| Queue edits reach the player (play next, reorder, remove) | yes | yes (order re-sent / single-item moves) | no |
+| Undo for library removal and playlist delete | yes (whole record kept) | yes (11 to 8 to 11, records identical) | no |
+| Card and widget open the player | yes (intent extra + boot pull) | partial (JS side yes; a real card tap not run) | no |
+| Settings sections with a jump strip | yes | yes (strip docked under the title at all five sections) | no |
+| A-Z rail on tracks, albums, artists, folders | yes | yes (letters visible, jump 9 to 4072px) | no |
+| One-tap queue from list screens and track rows | yes | yes (album 11 to 14; row plus 0 to 1) | no |
+| Performance at 557 tracks (browser) | measured: FCP 104ms, first row 225ms, load 7ms warm, search 0.3ms, scroll p95 22ms | yes | no - phone number now reported by Device check |
 | Crash log write + read | yes | partial (write path) | no |
 | Import from media database | yes | no | no |
 | Gapless | not wired | - | - |
