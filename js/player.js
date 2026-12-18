@@ -81,6 +81,7 @@ export function initPlayer({ resolve }) {
       player._pos = d.position || 0;
       player._dur = d.duration || player.current?.duration || 0;
       if (d.playing !== player.playing) { player.playing = !!d.playing; syncPlayState(); }
+      if (player.crossfade) applyGain(player.current);
       bus.emit('time', { t: player._pos, d: player._dur });
       schedulePersist();
     });
@@ -92,6 +93,7 @@ export function initPlayer({ resolve }) {
       player.index = i;
       player._orderPos = Math.max(0, player._order.indexOf(i));
       player.current = player.queue[i];
+      player._trackStartAt = performance.now();
       player._dur = player.current.duration || 0;
       bus.emit('track', player.current);
       setMediaSession(player.current);
@@ -132,6 +134,7 @@ async function restore() {
   const s = await getSettings();
   player.volume = typeof s.volume === 'number' ? s.volume : 1;
   player.rate = s.rate || 1;
+  player.crossfade = Number(s.crossfade) || 0;
   const a = audio();
   a.volume = player.volume;
   a.playbackRate = player.rate;
@@ -185,6 +188,7 @@ async function handQueueToNative() {
     if (!res?.ok) return false;
     player._nativeQueue = true;
     player.current = track;
+    player._trackStartAt = performance.now();
     player._pos = 0;
     player._dur = track.duration || 0;
     player.playing = true;
@@ -215,6 +219,7 @@ async function loadCurrent({ autoplay = true, seek = 0 } = {}) {
   const track = player.queue[player.index];
   if (!track) return;
   player.current = track;
+  player._trackStartAt = performance.now();
   // The artwork must not run ahead of the sound: the row highlights and the
   // player screen switch when the track is actually ready to play, not when it
   // is tapped.
@@ -318,6 +323,7 @@ export function playIndex(i, { autoplay = true } = {}) {
   if (player._nativeQueue && isNative()) {
     const track = player.queue[i];
     player.current = track;
+    player._trackStartAt = performance.now();
     player._pos = 0;
     player._dur = track.duration || 0;
     player.playing = autoplay;
@@ -427,12 +433,38 @@ export function seekBy(delta) {
 // Loudness normalisation: the measured level of the current track becomes a
 // gain, clamped so nothing is boosted into clipping. A track that has not been
 // measured plays at its natural level, which is the honest default.
+// A fade at the join: the outgoing track eases down over the last N seconds and
+// the incoming one eases up over the first N. The decoder still joins tracks
+// without a hole, so this changes loudness, not timing. It is not an overlap -
+// that needs two decoders playing at once and a mixer between them.
+function fadeFactor() {
+  const ms = (Number(player.crossfade) || 0) * 1000;
+  if (!ms) return 1;
+  let f = 1;
+  // position and duration are seconds here; the window is milliseconds
+  const remainMs = Math.max(0, ((player._dur || 0) - (player._pos || 0)) * 1000);
+  if (remainMs > 0 && remainMs < ms) f = Math.min(f, remainMs / ms);
+  const since = player._trackStartAt ? performance.now() - player._trackStartAt : Infinity;
+  if (since < ms) f = Math.min(f, since / ms);
+  return Math.max(0, Math.min(1, f));
+}
+
+// what the fade is doing right now, 1 = full volume: used by the tests and by
+// anything that wants to show the fade working
+export function fadeNow() { return fadeFactor(); }
+
+export function setCrossfade(sec) {
+  player.crossfade = Math.max(0, Math.min(12, Number(sec) || 0));
+  applyGain(player.current);
+}
+
 function applyGain(track) {
   let settings = null;
   try { settings = player._settings || null; } catch { settings = null; }
   const g = gainFor(track, settings || { normalise: player.normalise !== false });
   const effective = clamp(player.volume * g, 0, 1);
-  if (isNative()) native.setVolume(effective); else { try { audio().volume = effective; } catch { /* noop */ } }
+  const withFade = effective * fadeFactor();
+  if (isNative()) native.setVolume(withFade); else { try { audio().volume = withFade; } catch { /* noop */ } }
 }
 
 export function gainFor(track, settings) {

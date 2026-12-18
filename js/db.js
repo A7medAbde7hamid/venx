@@ -78,6 +78,7 @@ export const DEFAULTS = {
   lang: 'en',              // en | ar - English is the app's own language
   autoPlay: { wired: false, bluetooth: false },  // start on connect: off by default
   normalise: true,         // even out loudness between tracks
+  crossfade: 0,            // seconds of fade at the join; 0 is off
   hideCalls: true,         // keep phone call recordings out of the library           // a slow drift on the player while a track plays
   volume: 1,
   rate: 1,

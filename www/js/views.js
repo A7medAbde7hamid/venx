@@ -971,6 +971,9 @@ export async function renderSettings() {
         <button class="set-row" data-act="speed-sheet"><svg class="ico"><use href="#i-speed"/></svg>
           <span class="set-row-text"><b>Playback speed</b><span>Applies to everything you play</span></span>
           <span class="val">${player.rate}×</span></button>
+        <button class="set-row" data-act="crossfade-sheet"><svg class="ico"><use href="#i-eq"/></svg>
+          <span class="set-row-text"><b>${t('crossfade')}</b><span>${t('crossfadeHint')}</span></span>
+          <span class="val">${player.crossfade ? `${player.crossfade}s` : t('off')}</span></button>
         <button class="set-row" data-act="sleep-sheet"><svg class="ico"><use href="#i-moon"/></svg>
           <span class="set-row-text"><b>Sleep timer</b><span>Stop after a set time or at the end of a track</span></span>
           <span class="val">${player.sleep ? 'On' : 'Off'}</span></button>
@@ -990,7 +993,7 @@ export async function renderSettings() {
     <div class="set-group" id="g-about"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.93</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.94</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1390,6 +1393,31 @@ export function openSpeedSheet() {
         if (!btn) return;
         import('./player.js').then(({ setRate }) => setRate(Number(btn.dataset.rate)));
         closeSheet(); syncButtons();
+      });
+    },
+  });
+}
+
+export function openCrossfadeSheet() {
+  const opts = [0, 2, 4, 6, 8];
+  openSheet({
+    title: t('crossfade'),
+    body: `${opts.map((sec) => `<button class="opt ${(Number(player.crossfade) || 0) === sec ? 'is-on' : ''}" data-cf="${sec}">
+      <svg class="ico"><use href="#i-eq"/></svg>${sec === 0 ? t('off') : `${sec} ${t('seconds')}`}
+      <svg class="ico check" style="margin-left:auto"><use href="#i-check"/></svg></button>`).join('')}
+      <p class="dup-safe" style="padding:10px 14px 4px">${t('crossfadeNote')}</p>`,
+    onMount: (body) => {
+      body.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-cf]');
+        if (!btn) return;
+        const sec = Number(btn.dataset.cf);
+        const { setCrossfade } = await import('./player.js');
+        const { setSettings } = await import('./db.js');
+        setCrossfade(sec);
+        await setSettings({ crossfade: sec });
+        closeSheet();
+        toast(sec ? tf('tCrossfadeOn', { sec }) : t('tCrossfadeOff'));
+        renderSettings();
       });
     },
   });

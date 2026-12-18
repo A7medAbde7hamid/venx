@@ -15,6 +15,13 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.94
+- Fade between tracks, with a length he sets (off, 2, 4, 6, 8 seconds) in
+  Settings under Playback. The outgoing track eases down over the last N seconds
+  and the incoming one eases up over the first N, on top of the loudness gain,
+  in the one place that sets the player's volume. The tracks still join without
+  a hole: this changes loudness at the join, not timing. It is not an overlap.
+
 ## 0.2.93
 - The action toast is wide enough for its whole sentence: "Added to the queue"
   reads in full next to "Add to playlist", nothing truncated.

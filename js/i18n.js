@@ -597,3 +597,22 @@ Object.assign(STR.ar, { tAddedOneToQueue: 'اتضافت للطابور' });
 
 Object.assign(STR.en, { diagLibraryLoad: 'Library load: {ms} ms for {tracks} tracks' });
 Object.assign(STR.ar, { diagLibraryLoad: 'تحميل المكتبة: {ms} مللي ثانية لـ {tracks} أغنية' });
+
+Object.assign(STR.en, {
+  crossfade: 'Fade between tracks',
+  crossfadeHint: 'Ease the end of one track into the start of the next',
+  crossfadeNote: 'The tracks still join without a hole; this changes how loud the join is, not when it happens.',
+  seconds: 'seconds',
+  off: 'Off',
+  tCrossfadeOn: 'Fading over {sec}s at the join',
+  tCrossfadeOff: 'Fade off',
+});
+Object.assign(STR.ar, {
+  crossfade: 'تلاشي بين الأغاني',
+  crossfadeHint: 'آخر الأغنية يخف وأول اللي بعدها يعلى',
+  crossfadeNote: 'الأغاني لسه بتوصل ورا بعضها من غير فراغ، ده بيغير الصوت عند الوصلة بس.',
+  seconds: 'ثانية',
+  off: 'مقفول',
+  tCrossfadeOn: 'تلاشي {sec} ثانية عند الوصلة',
+  tCrossfadeOff: 'التلاشي مقفول',
+});

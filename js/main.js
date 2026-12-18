@@ -886,6 +886,7 @@ async function handleAction(act, el) {
     }
     case 'seek-chooser': seekUI.openChooser(); break;
     case 'speed-sheet': V.openSpeedSheet(); break;
+    case 'crossfade-sheet': { await V.openCrossfadeSheet(); break; }
     case 'sleep-sheet': V.openSleepSheet(); break;
     case 'forget-source': {
       const id = el.dataset.id;
