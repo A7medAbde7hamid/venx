@@ -1,7 +1,7 @@
 // Venx — library: importing, storing, resolving files and querying.
 // Files stay where they are. We keep a handle to the folder (File System
 // Access API) or the Android media id, never a copy of the audio.
-import { db, getSettings, setSettings } from './db.js';
+import { db, getSettings, setSettings, getMeta, setMeta } from './db.js';
 import { parseTags, shrinkArt, isAudioName, extOf } from './tags.js';
 import { bus, hash, toast } from './ui.js';
 import { native } from './native.js';
@@ -41,7 +41,30 @@ export function albumTitleOf(t) {
   return folderName(t) || 'Singles';
 }
 
+// A file called "3.mp3" with no tags is named "3" by the filename fallback, and
+// "3" tells a person nothing. The folder it lives in does. This rewrites those
+// titles once to "Folder · 3", keeps the original in titleRaw, and never touches
+// a title a person typed or a tag supplied.
+const NUMERIC_TITLE = /^\d{1,3}$/;
+export async function fixUntaggedTitles() {
+  const done = await getMeta('untaggedTitles', false);
+  if (done) return 0;
+  const tracks = await db.getAll('tracks');
+  const changed = [];
+  for (const t of tracks) {
+    const dir = folderName(t);
+    if (!dir || !NUMERIC_TITLE.test(String(t.title || '').trim())) continue;
+    t.titleRaw = t.title;
+    t.title = `${dir} · ${String(t.title).trim()}`;
+    changed.push(t);
+  }
+  if (changed.length) await db.bulkPut('tracks', changed);
+  await setMeta('untaggedTitles', true);
+  return changed.length;
+}
+
 export async function loadLibrary() {
+  try { await fixUntaggedTitles(); } catch { /* a naming pass must never block the library */ }
   const [tracks, sources] = await Promise.all([db.getAll('tracks'), db.getAll('sources')]);
   lib.tracks = tracks;
   lib.sources = sources;

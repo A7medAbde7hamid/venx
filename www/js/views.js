@@ -574,6 +574,11 @@ export async function renderSettings() {
           <span class="set-row-text"><b>Colour from artwork</b><span>The accent follows the cover of what's playing. The background always does.</span></span>
           <span class="switch ${s.accentFromArt ? 'is-on' : ''}"></span>
         </button>
+        <button class="set-row" data-act="toggle-motion">
+          <svg class="ico"><use href="#i-spark"/></svg>
+          <span class="set-row-text"><b>Motion while playing</b><span>The cover drifts very slowly while a track plays. It stops the moment you pause.</span></span>
+          <span class="switch ${s.npMotion === false ? '' : 'is-on'}"></span>
+        </button>
       </div>
     </div>
 
@@ -614,7 +619,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>About</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.16</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.17</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
