@@ -15,6 +15,22 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.62
+- A native bridge that is missing or throws reads as "not available" instead of
+  taking the screen down with it.
+
+## 0.2.61
+- Settings paints its frame before it waits for anything, and each of its reads
+  is caught on its own, so a slow or failing read cannot look like a dead tab.
+- Any uncaught error is recorded and shown in Device check with its message and
+  where it came from.
+
+## 0.2.60
+- The player screen rebuilt to the standard of a phone's own player: large
+  centred cover, title and artist beneath it, one seek bar with elapsed and
+  remaining, one transport row in reading-independent order with standard
+  glyphs, and queue and lyrics as one centred group with labels.
+
 ## 0.2.59
 - Tile names and counts are centred under their picture in every grid.
 - The installed app no longer registers the offline service worker, so a new
