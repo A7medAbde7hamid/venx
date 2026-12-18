@@ -24,6 +24,11 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.session.MediaController;
+import androidx.media3.session.SessionToken;
+import com.google.common.util.concurrent.ListenableFuture;
+import java.util.concurrent.TimeUnit;
+import android.content.ComponentName;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -315,12 +320,53 @@ public class VenxMediaPlugin extends Plugin {
         }
     }
 
+    private boolean itemListenerAttached = false;
+
+    // When ExoPlayer moves to another item on its own (the track ended, or the
+    // notification's next was pressed), the web layer has to hear about it or
+    // its idea of the current track drifts from what is playing.
+    private void attachItemListener(ExoPlayer p) {
+        if (p == null || itemListenerAttached) return;
+        itemListenerAttached = true;
+        p.addListener(new Player.Listener() {
+            @Override
+            public void onMediaItemTransition(androidx.media3.common.MediaItem item, int reason) {
+                JSObject ev = new JSObject();
+                ev.put("index", p.getCurrentMediaItemIndex());
+                ev.put("reason", reason);
+                notifyListeners("itemChanged", ev);
+            }
+        });
+    }
+
     private ExoPlayer player() {
         MediaPlaybackService svc = MediaPlaybackService.get();
         return svc == null ? null : svc.player();
     }
 
+    // A MediaController is how the service is meant to be started: connecting to
+    // the session brings the service up and keeps the session (and therefore the
+    // notification) alive, instead of starting the service and hoping a player
+    // appears before the timeout.
+    private MediaController controller = null;
+    private ListenableFuture<MediaController> controllerFuture = null;
+
+    private MediaController controllerBlocking(long ms) {
+        if (controller != null && controller.isConnected()) return controller;
+        Context ctx = getContext();
+        try {
+            SessionToken token = new SessionToken(ctx, new ComponentName(ctx, MediaPlaybackService.class));
+            controllerFuture = new MediaController.Builder(ctx, token).buildAsync();
+            controller = controllerFuture.get(ms, TimeUnit.MILLISECONDS);
+            return controller;
+        } catch (Throwable e) {
+            lastError = "controller: " + e;
+            return null;
+        }
+    }
+
     private boolean ensureService() {
+        if (controllerBlocking(1500) != null) return true;
         if (player() != null) return true;
         Context ctx = getContext();
         try {
@@ -397,10 +443,18 @@ public class VenxMediaPlugin extends Plugin {
                         }
                     });
                 }
-                p.setMediaItem(item);
-                p.prepare();
-                if (position > 0) p.seekTo((long) (position * 1000));
-                p.setPlayWhenReady(true);
+                MediaController c = controller;
+                if (c != null && c.isConnected()) {
+                    c.setMediaItem(item);
+                    c.prepare();
+                    if (position > 0) c.seekTo((long) (position * 1000));
+                    c.play();
+                } else {
+                    p.setMediaItem(item);
+                    p.prepare();
+                    if (position > 0) p.seekTo((long) (position * 1000));
+                    p.setPlayWhenReady(true);
+                }
                 startTicker();
                 ret.put("ok", true);
             } catch (Throwable e) {
@@ -441,10 +495,18 @@ public class VenxMediaPlugin extends Plugin {
                 if (list.isEmpty()) { ret.put("ok", false); ret.put("error", "empty"); call.resolve(ret); return; }
                 endedSent = false;
                 attachErrorListener(p);
+                attachItemListener(p);
                 int index = Math.max(0, Math.min(startIndex, list.size() - 1));
-                p.setMediaItems(list, index, (long) (position * 1000));
-                p.prepare();
-                p.setPlayWhenReady(true);
+                MediaController c = controller;
+                if (c != null && c.isConnected()) {
+                    c.setMediaItems(list, index, (long) (position * 1000));
+                    c.prepare();
+                    c.play();
+                } else {
+                    p.setMediaItems(list, index, (long) (position * 1000));
+                    p.prepare();
+                    p.setPlayWhenReady(true);
+                }
                 startTicker();
                 ret.put("ok", true);
                 ret.put("count", list.size());
@@ -463,6 +525,15 @@ public class VenxMediaPlugin extends Plugin {
         onMain(() -> {
             JSObject ret = new JSObject();
             try {
+                MediaController c = controller;
+                if (c != null && c.isConnected()) {
+                    if (index < 0 || index >= c.getMediaItemCount()) { ret.put("ok", false); ret.put("error", "range"); call.resolve(ret); return; }
+                    c.seekToDefaultPosition(index);
+                    c.play();
+                    ret.put("ok", true);
+                    call.resolve(ret);
+                    return;
+                }
                 ExoPlayer p = player();
                 if (p == null) { ret.put("ok", false); call.resolve(ret); return; }
                 int count = p.getMediaItemCount();
@@ -503,6 +574,8 @@ public class VenxMediaPlugin extends Plugin {
     @PluginMethod
     public void play(PluginCall call) {
         onMain(() -> {
+            MediaController c = controller;
+            if (c != null && c.isConnected()) { c.play(); startTicker(); call.resolve(); return; }
             ExoPlayer p = player();
             if (p != null) {
                 p.setPlayWhenReady(true);
@@ -515,6 +588,8 @@ public class VenxMediaPlugin extends Plugin {
     @PluginMethod
     public void pause(PluginCall call) {
         onMain(() -> {
+            MediaController c = controller;
+            if (c != null && c.isConnected()) { c.pause(); call.resolve(); return; }
             ExoPlayer p = player();
             if (p != null) p.setPlayWhenReady(false);
             call.resolve();
@@ -525,6 +600,8 @@ public class VenxMediaPlugin extends Plugin {
     public void seek(PluginCall call) {
         final double seconds = call.getDouble("position", 0d);
         onMain(() -> {
+            MediaController c = controller;
+            if (c != null && c.isConnected()) { c.seekTo((long) (seconds * 1000)); call.resolve(); return; }
             ExoPlayer p = player();
             if (p != null) p.seekTo((long) (seconds * 1000));
             call.resolve();

@@ -77,6 +77,18 @@ export function initPlayer({ resolve }) {
       schedulePersist();
     });
     native.onEnded(() => onEnded());
+    native.onItemChanged?.((d) => {
+      if (!player._nativeQueue) return;
+      const i = Number(d?.index);
+      if (!Number.isFinite(i) || i === player.index || !player.queue[i]) return;
+      player.index = i;
+      player._orderPos = Math.max(0, player._order.indexOf(i));
+      player.current = player.queue[i];
+      player._dur = player.current.duration || 0;
+      bus.emit('track', player.current);
+      setMediaSession(player.current);
+      syncPlayState();
+    });
     native.onError((msg) => {
       player.lastError = msg;
       player.playing = false;
@@ -124,7 +136,41 @@ export async function setQueue(tracks, startIndex = 0, context = 'Library', { au
   player.context = context;
   player.index = clamp(startIndex, 0, tracks.length - 1);
   buildShuffleOrder();
+  // On the phone the queue belongs to ExoPlayer: that is what makes next and
+  // previous in the notification work, and what keeps playing across tracks
+  // with the screen off. One item at a time stays as the fallback.
+  player._nativeQueue = false;
+  if (isNative() && player.queue.length > 1) {
+    const ok = await handQueueToNative();
+    if (ok) return;
+  }
   await loadCurrent({ autoplay });
+}
+
+async function handQueueToNative() {
+  const start = player.index;
+  const track = player.queue[start];
+  if (!track) return false;
+  try {
+    const artUrl = await native.artDataUrl(track);
+    const items = player.queue.map((t, i) => ({
+      uri: t.uri || `content://media/external/audio/media/${t.nativeId}`,
+      title: t.title || '', artist: t.artist || '', album: t.album || '',
+      artUrl: i === start ? (artUrl || '') : '',
+    }));
+    const res = await native.setPlaylist(items, start, 0);
+    if (!res?.ok) return false;
+    player._nativeQueue = true;
+    player.current = track;
+    player._pos = 0;
+    player._dur = track.duration || 0;
+    player.playing = true;
+    bus.emit('track', track);
+    setMediaSession(track);
+    syncPlayState();
+    schedulePersist();
+    return true;
+  } catch { return false; }
 }
 
 function buildShuffleOrder() {
@@ -233,6 +279,22 @@ export function playIndex(i, { autoplay = true } = {}) {
   if (i < 0 || i >= player.queue.length) return;
   player.index = i;
   player._orderPos = Math.max(0, player._order.indexOf(i));
+  if (player._nativeQueue && isNative()) {
+    const track = player.queue[i];
+    player.current = track;
+    player._pos = 0;
+    player._dur = track.duration || 0;
+    player.playing = autoplay;
+    bus.emit('track', track);
+    setMediaSession(track);
+    syncPlayState();
+    native.skipToIndex(i).then((r) => {
+      if (r?.ok) return;
+      player._nativeQueue = false;
+      loadCurrent({ autoplay });
+    }).catch(() => { player._nativeQueue = false; loadCurrent({ autoplay }); });
+    return;
+  }
   loadCurrent({ autoplay });
 }
 
