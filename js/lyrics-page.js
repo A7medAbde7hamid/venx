@@ -110,30 +110,27 @@ function bindScroll() {
   }, 700);
 }
 
-// A spring, evaluated every frame. Retargeting mid-flight is the normal case -
-// two lines close together must bend the movement, not queue a second one - and
-// a spring takes a new target without restarting. Slight overshoot on arrival is
-// what makes the movement read as weight rather than as a slide.
-let spring = null;          // { pos, vel, target }
+// One eased move, and then still. A spring was here before and its settle read
+// as the page moving back down - to the eye that is a fault, not polish - so the
+// motion is a plain ease-out with a fixed duration, retargeted from wherever the
+// page currently is when the next line arrives. No overshoot, no bounce, and the
+// resting position is the target exactly.
+let anim = null;      // { from, to, t0, dur }
 let raf = null;
 
-function springLoop() {
+function animate() {
   const view = $('#lyrView');
-  if (!view || !spring) { raf = null; return; }
-  const stiffness = 0.115;
-  const damping = 0.78;
-  const step = () => {
-    if (!spring || !lyricsPageOpen()) { raf = null; return; }
-    const d = spring.target - spring.pos;
-    spring.vel = (spring.vel + d * stiffness) * damping;
-    spring.pos += spring.vel;
-    if (Math.abs(d) < 0.35 && Math.abs(spring.vel) < 0.35) {
-      spring.pos = spring.target; spring.vel = 0;
-      view.scrollTop = spring.pos; fade(); raf = null; return;
-    }
-    view.scrollTop = spring.pos;
+  if (!view || !anim) { raf = null; return; }
+  const step = (now) => {
+    if (!anim || !lyricsPageOpen()) { raf = null; return; }
+    const k = Math.min(1, (now - anim.t0) / anim.dur);
+    const e = 1 - Math.pow(1 - k, 3);          // ease-out, never past the target
+    view.scrollTop = anim.from + (anim.to - anim.from) * e;
     fade();
-    raf = requestAnimationFrame(step);
+    if (k < 1) { raf = requestAnimationFrame(step); return; }
+    view.scrollTop = anim.to;                   // exact resting position
+    anim = null; raf = null;
+    fade();
   };
   raf = requestAnimationFrame(step);
 }
@@ -144,10 +141,13 @@ function centerOn(i, smooth) {
   const el = list.children[i];
   if (!el || !view) return;
   const target = Math.max(0, el.offsetTop + el.offsetHeight / 2 - view.clientHeight / 2);
-  if (!smooth) { spring = null; view.scrollTop = target; fade(); return; }
-  if (spring) { spring.target = target; if (!raf) springLoop(); return; }
-  spring = { pos: view.scrollTop, vel: 0, target };
-  if (!raf) springLoop();
+  if (!smooth) { anim = null; view.scrollTop = target; fade(); return; }
+  const from = view.scrollTop;
+  const distance = target - from;
+  if (Math.abs(distance) < 0.5) { anim = null; view.scrollTop = target; fade(); return; }
+  const dur = Math.min(480, Math.max(260, Math.abs(distance) * 1.25));
+  anim = { from, to: target, t0: performance.now(), dur };
+  if (!raf) animate();
 }
 
 // distance from the middle decides how loud a line is
