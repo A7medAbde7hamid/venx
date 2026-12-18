@@ -204,6 +204,11 @@ const STR = {
     seekRing: 'حلقة', seekArc: 'قوس', seekWave: 'موجة', seekSegments: 'بلوكات', seekPlayring: 'حلقة التشغيل', seekSide: 'شريط جانبي', seekBar: 'شريط',
   },
   en: {
+    coverJobStart: 'Fetch missing covers', coverJobHint: 'Looks up a cover for every track that has none and saves it. Runs in the background.',
+    coverJobProgress: (f, total, pct) => `${f} of ${total} (${pct}%)`,
+    coverJobPaused: 'Paused', coverJobBattery: 'Stopped for low battery. Charge it and resume.',
+    coverJobDone: (f, m) => (m ? `Fetched ${f} covers, ${m} failed` : `Fetched ${f} covers`),
+    coverJobNone: 'Every track already has a cover',
     library: 'Library',
     queueLabel: 'Queue', lyricsLabel: 'Lyrics', nothingPlaying: 'Nothing playing',
     recent: 'Recently played',

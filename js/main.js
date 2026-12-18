@@ -133,6 +133,9 @@ async function render(opts = {}) {
   // sidebar / tabs active state
   $$('.navitem,.tab').forEach((b) => b.classList.toggle('is-on', b.dataset.nav === route.name));
 
+  // The title is set before the screen draws, so a screen that fails cannot
+  // leave the previous screen's title above its own content.
+  $('#viewTitle').textContent = TOPBAR[route.name]?.title || 'Venx';
   switch (route.name) {
     case 'library': await V.renderLibrary(); $('#viewTitle').textContent = t('library'); break;
     case 'recent': V.renderRecent(); $('#viewTitle').textContent = t('recent'); break;

@@ -684,7 +684,9 @@ function coverLine() {
   if (!total) return t('coverJobHint');
   const withArt = list.filter((x) => !!x.artId).length;
   const pct = Math.round((withArt / total) * 100);
-  return `${t('coverJobProgress')(withArt, total, pct)} · ${t('coverJobHint')}`;
+  const fmt = t('coverJobProgress');
+  const line = typeof fmt === 'function' ? fmt(withArt, total, pct) : `${withArt}/${total} (${pct}%)`;
+  return `${line} · ${t('coverJobHint')}`;
 }
 
 function loudLine() {
@@ -842,7 +844,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.74</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.75</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
