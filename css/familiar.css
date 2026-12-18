@@ -415,11 +415,16 @@ body:has(.az-rail) .track-end{ margin-right:16px; }
 
 /* carousels: start flush at the gutter, fade at the right edge so the row
    reads as continuing instead of as a cut-off card */
+/* One rail rule for every sideways row. The row is allowed to run past the page
+   gutter, but its first and last card sit inside the gutter, in either reading
+   direction, so nothing is ever sliced at the screen edge. */
 .scroller{
-  margin:0; padding:2px 0 8px;
-  -webkit-mask-image:linear-gradient(to right, #000 0, #000 calc(100% - 34px), transparent 100%);
-  mask-image:linear-gradient(to right, #000 0, #000 calc(100% - 34px), transparent 100%);
+  margin:0 calc(var(--pad) * -1);
+  padding:2px var(--pad) 8px;
+  scroll-padding-inline:var(--pad);
 }
+.scroller > *{ scroll-snap-align:start; }
+.scroller::after{ content:''; flex:0 0 1px; }
 .card-sub{ -webkit-line-clamp:1; white-space:nowrap; text-overflow:ellipsis; }
 .card-title{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .lyr-byname{ display:flex; flex-direction:column; gap:10px; padding:4px 0 2px; }
@@ -794,4 +799,17 @@ body.select-on #view{ padding-bottom:96px; }
   background:linear-gradient(155deg,
     hsl(var(--ph-h, 30) 26% 36%),
     hsl(calc(var(--ph-h, 30) + 34) 30% 16%));
+}
+/* card text follows the reading direction, not the English one */
+.card{ text-align:start; }
+
+/* The fade marks the side that has more, which is the inline end: right in
+   English, left in Arabic. Without it a row just looks cut. */
+html[dir="ltr"] .scroller{
+  -webkit-mask-image:linear-gradient(to right, #000 0, #000 calc(100% - 30px), transparent 100%);
+  mask-image:linear-gradient(to right, #000 0, #000 calc(100% - 30px), transparent 100%);
+}
+html[dir="rtl"] .scroller{
+  -webkit-mask-image:linear-gradient(to left, #000 0, #000 calc(100% - 30px), transparent 100%);
+  mask-image:linear-gradient(to left, #000 0, #000 calc(100% - 30px), transparent 100%);
 }
