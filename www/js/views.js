@@ -1,6 +1,6 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
-import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl } from './library.js';
+import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, keepOneOf } from './library.js';
 import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
@@ -660,6 +660,11 @@ export async function renderSettings() {
           <span class="set-row-text"><b>${t('accentArt')}</b><span>${t('accentArtHint')}</span></span>
           <span class="switch ${s.accentFromArt ? 'is-on' : ''}"></span>
         </button>
+        <button class="set-row" data-act="duplicates">
+          <svg class="ico"><use href="#i-note"/></svg>
+          <span class="set-row-text"><b>${t('duplicates')}</b><span>${t('duplicatesHint')}</span></span>
+          <span class="set-row-end">${duplicateGroups().length || ''}</span>
+        </button>
         <button class="set-row" data-act="backup">
           <svg class="ico"><use href="#i-folder-plus"/></svg>
           <span class="set-row-text"><b>${t('backup')}</b><span>${t('backupHint')}</span></span>
@@ -736,7 +741,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.35</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.36</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1433,6 +1438,36 @@ export async function openBulkEditSheet() {
         closeSheet();
         viewState.selected.clear();
         toast(t('bulkDone')(n));
+        bus.emit('library', null);
+      });
+    },
+  });
+}
+
+
+export async function openDuplicatesSheet() {
+  const groups = duplicateGroups();
+  if (!groups.length) { toast(t('dupNone')); return; }
+  openSheet({
+    title: t('duplicates'),
+    body: `<div class="dup-list">${groups.slice(0, 30).map((g, i) => `
+      <div class="dup-row" data-dup="${i}">
+        <div class="dup-text">
+          <b dir="auto">${esc(g[0].title)}</b>
+          <span dir="auto">${esc(g[0].artist || '')} · ${esc(t('dupCount')(g.length))}</span>
+        </div>
+        <button class="btn btn-ghost" data-dup-keep="${i}">${esc(t('dupKeep'))}</button>
+      </div>`).join('')}</div>`,
+    onMount: (host) => {
+      host.addEventListener('click', async (ev) => {
+        const btn = ev.target.closest('[data-dup-keep]');
+        if (!btn) return;
+        const group = groups[Number(btn.dataset.dupKeep)];
+        btn.disabled = true;
+        const { removed } = await keepOneOf(group);
+        toast(t('dupDone')(removed));
+        closeSheet();
+        await import('./main.js').then((m) => m.render?.({ keepScroll: true })).catch(() => {});
         bus.emit('library', null);
       });
     },

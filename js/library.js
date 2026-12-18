@@ -479,6 +479,30 @@ export function folders() {
   return list.sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.parent, b.parent));
 }
 
+// The same song twice is the most common mess in a library assembled from
+// folders, SD cards and other players. Two files count as the same song when the
+// title and artist match and the lengths agree within a second.
+export function duplicateGroups() {
+  const by = new Map();
+  for (const t of lib.tracks) {
+    const key = `${String(t.title || '').toLowerCase().trim()}|${String(t.artist || '').toLowerCase().trim()}|${Math.round((t.duration || 0) / 1)}`;
+    if (!by.has(key)) by.set(key, []);
+    by.get(key).push(t);
+  }
+  return [...by.values()].filter((g) => g.length > 1).sort((a, b) => b.length - a.length);
+}
+
+// Keep the copy that carries the most work (a cover, plays, a favourite) and
+// drop the rest from the library. The files themselves are never touched.
+export async function keepOneOf(group) {
+  const score = (t) => (t.artId ? 4 : 0) + (t.fav ? 3 : 0) + Math.min(3, (t.playCount || 0)) + (t.title && !/^\d+$/.test(t.title) ? 2 : 0);
+  const sorted = [...group].sort((a, b) => score(b) - score(a));
+  const keep = sorted[0];
+  let removed = 0;
+  for (const t of sorted.slice(1)) { await removeTrack(t.id); removed++; }
+  return { keep, removed };
+}
+
 export function favourites() {
   return lib.tracks.filter((t) => t.fav);
 }

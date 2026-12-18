@@ -555,6 +555,7 @@ async function handleAction(act, el) {
       await render();
       break;
     }
+    case 'duplicates': { await V.openDuplicatesSheet(); break; }
     case 'backup': {
       const { exportLibrary } = await import('./library.js');
       const data = await exportLibrary();
