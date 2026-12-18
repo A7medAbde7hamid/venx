@@ -874,7 +874,6 @@ async function handleAction(act, el) {
     case 'toggle-calls': {
       const s = await getSettings();
       await setSettings({ hideCalls: s.hideCalls === false });
-      await loadLibrary();
       await render();
       break;
     }
@@ -1184,7 +1183,14 @@ async function boot() {
 
   applyStatic();
   await applyTheme();
-  await loadLibrary();
+  {
+    const t0 = performance.now();
+    await loadLibrary();
+    // the number a "does it feel slow" question needs, measured on the phone
+    import('./diag.js').then((d) => d.log('library-load', {
+      ms: Math.round(performance.now() - t0), tracks: lib.tracks.length,
+    })).catch(() => {});
+  }
   // came up from the lock screen card or the widget: show the player, whatever
   // tab was open last time.
   native.takeOpenRequest?.().then((open) => {

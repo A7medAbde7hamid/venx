@@ -76,6 +76,11 @@ export async function diagLines(d, sum) {
     push(s);
   } else push(t('diagEqNone'));
 
+  // how long the library took to load on this phone, with its size
+  if (sum.load && sum.load.ms >= 0) {
+    push(tf('diagLibraryLoad', { ms: sum.load.ms, tracks: sum.load.tracks }));
+  }
+
   // gapless handover
   const gap = typeof d.transitionGapMs === 'number' ? d.transitionGapMs : -1;
   if (gap >= 0) push(tf('diagGap', { ms: gap }) + (gap < 120 ? t('diagGapGapless') : ''));

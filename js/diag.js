@@ -139,5 +139,6 @@ export function summary() {
   const self = selfCheckSummary();
   const errors = entries('playback-error');
   const jsErrors = entries('error');
-  return { upgrade, play, eq, self, errors: errors.length, lastError: errors.slice(-1)[0] || null, jsErrors: jsErrors.length, lastJsError: jsErrors.slice(-1)[0] || null, total: read().length };
+  const load = entries('library-load').slice(-1)[0] || null;
+  return { upgrade, play, eq, self, load, errors: errors.length, lastError: errors.slice(-1)[0] || null, jsErrors: jsErrors.length, lastJsError: jsErrors.slice(-1)[0] || null, total: read().length };
 }

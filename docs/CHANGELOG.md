@@ -15,6 +15,13 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.92
+- Device check now reports how long the library took to load on the phone, with
+  the size it loaded, so "does it feel slow" has a number instead of an opinion.
+- The empty-playlist card wraps its sentence inside the card instead of running
+  off the edge of the screen.
+- A toast with an action stays on one line.
+
 ## 0.2.91
 - The A-Z rail is legible: its own translucent ground, larger and heavier
   letters, so it reads over artwork instead of being a grey smudge at the edge.

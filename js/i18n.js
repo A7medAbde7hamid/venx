@@ -594,3 +594,6 @@ Object.assign(STR.ar, { playbackGroup: 'التشغيل', deviceGroup: 'التل�
 
 Object.assign(STR.en, { tAddedOneToQueue: 'Added to the queue' });
 Object.assign(STR.ar, { tAddedOneToQueue: 'اتضافت للطابور' });
+
+Object.assign(STR.en, { diagLibraryLoad: 'Library load: {ms} ms for {tracks} tracks' });
+Object.assign(STR.ar, { diagLibraryLoad: 'تحميل المكتبة: {ms} مللي ثانية لـ {tracks} أغنية' });
