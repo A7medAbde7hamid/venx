@@ -5,7 +5,7 @@ import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt } from './ui.js';
 import { getSettings, setSettings } from './db.js';
 import { t } from './i18n.js';
-import { searchCatalog, playPreview, stopPreview, previewing } from './catalog.js';
+import { searchCatalog, searchArchive, archiveFileUrl, playPreview, stopPreview, previewing } from './catalog.js';
 import { seekUI } from './seek.js';
 import { native } from './native.js';
 
@@ -384,6 +384,11 @@ export function renderCatalog() {
         <button class="btn btn-ghost" id="catGo">${esc(t('catalogSearch'))}</button>
       </div>
       <div id="catResults" class="cat-results"><div class="empty"><p>${esc(t('catalogEmpty'))}</p></div></div>
+      <div class="section" style="margin-top:16px">
+        <div class="section-head"><h2 class="section-title">${esc(t('archiveTitle'))}</h2></div>
+        <p style="color:var(--muted);font-size:12px;margin:0 0 8px">${esc(t('archiveHint'))}</p>
+        <div id="arcResults" class="cat-results"></div>
+      </div>
       <div class="link-add">
         <b>${esc(t('addFromLink'))}</b>
         <span>${esc(t('addFromLinkHint'))}</span>
@@ -404,6 +409,20 @@ export async function runCatalogSearch(query) {
   const results = await searchCatalog(q);
   viewState.catalogResults = results;
   if (!results.length) { box.innerHTML = `<div class="empty"><p>${esc(t('catalogNoResults'))}</p></div>`; return; }
+  const arc = await searchArchive(q);
+  const arcBox = $('#arcResults');
+  if (arcBox) {
+    arcBox.innerHTML = arc.length ? arc.map((r) => `
+      <div class="cat-row">
+        <div class="cat-art">${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : ''}</div>
+        <div class="cat-text">
+          <b dir="auto">${esc(r.title)}</b>
+          <span dir="auto">${esc(r.artist)}</span>
+          <i class="cat-badge is-dl">${esc(t('archiveTitle'))}</i>
+        </div>
+        <button class="cat-play" data-arc-dl="${esc(r.id)}">${esc(t('archiveDownload'))}</button>
+      </div>`).join('') : `<div class="empty"><p>${esc(t('catalogNoResults'))}</p></div>`;
+  }
   box.innerHTML = results.map((r) => `
     <div class="cat-row" data-cat-id="${esc(r.id)}">
       <div class="cat-art">${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : ''}</div>
@@ -686,7 +705,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.26</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.27</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>

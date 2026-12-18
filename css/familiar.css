@@ -726,3 +726,4 @@ body[data-playing="false"] #np .np-bg{ animation:none !important; }
 
 /* a disclosure chevron points the way the screen moves, not the way English does */
 html[dir="rtl"] .chev{ transform:scaleX(-1); }
+.cat-badge.is-dl{ background:rgba(var(--a1) / .16); color:rgb(var(--a1)); }

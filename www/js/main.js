@@ -337,6 +337,19 @@ function wire() {
       return;
     }
     if (e.target.closest('#catGo')) { V.runCatalogSearch($('#catInput')?.value || ''); return; }
+    const arcDl = e.target.closest('[data-arc-dl]');
+    if (arcDl) {
+      arcDl.textContent = '…';
+      const { archiveFileUrl } = await import('./catalog.js');
+      const url = await archiveFileUrl(arcDl.dataset.arcDl);
+      if (!url) { toast(t('archiveNone'), 4000); arcDl.textContent = t('archiveDownload'); return; }
+      const { addFromUrl } = await import('./library.js');
+      const res = await addFromUrl(url);
+      arcDl.textContent = t('archiveDownload');
+      if (res.ok) { toast(t('tLinkDone')(res.added)); await loadLibrary(); await render(); }
+      else toast(t('tLinkFail')(res.error || 'error'), 5000);
+      return;
+    }
     if (e.target.closest('#linkGo')) {
       const input = $('#linkInput');
       const url = input?.value || '';

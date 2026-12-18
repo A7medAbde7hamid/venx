@@ -69,3 +69,38 @@ export async function playPreview(item) {
     return { ok: false, error: String(e?.message || e) };
   }
 }
+
+
+// ---------- open catalog: Internet Archive ----------
+// Free, lawful collections where a full track can be fetched directly. Results
+// are labelled with their source so it is obvious why this one downloads and a
+// streaming-catalog result does not.
+export async function searchArchive(query, { rows = 10 } = {}) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+  const url = 'https://archive.org/advancedsearch.php'
+    + `?q=${encodeURIComponent(`(${q}) AND mediatype:(audio)`)}`
+    + '&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator'
+    + `&rows=${rows}&page=1&output=json`;
+  const json = await getJson(url);
+  const docs = json?.response?.docs || [];
+  return docs.map((d) => ({
+    id: String(d.identifier || ''),
+    title: String(Array.isArray(d.title) ? d.title[0] : d.title || d.identifier || ''),
+    artist: String(Array.isArray(d.creator) ? d.creator[0] : d.creator || ''),
+    album: '',
+    art: `https://archive.org/services/img/${encodeURIComponent(d.identifier)}`,
+    seconds: 0,
+    preview: '',
+    source: 'archive',
+  })).filter((r) => r.id);
+}
+
+// The first audio file inside an item, ready to download.
+export async function archiveFileUrl(identifier) {
+  const json = await getJson(`https://archive.org/metadata/${encodeURIComponent(identifier)}`);
+  const files = json?.files || [];
+  const audio = files.find((f) => /\.(mp3|ogg|m4a|flac)$/i.test(f.name || '') && f.source !== 'metadata');
+  if (!audio) return null;
+  return `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(audio.name)}`;
+}
