@@ -37,6 +37,12 @@ public class MediaPlaybackService extends MediaSessionService {
     private volatile long statePositionMs = 0;
     private volatile int stateSessionId = 0;
     private volatile boolean stateReady = false;
+    // Gapless is a claim we can measure instead of hope for: the wall-clock gap
+    // between the previous item reaching its end and the next one starting.
+    private volatile long nearEndAtMs = 0;
+    private volatile long lastTransitionAtMs = 0;
+    private volatile long lastTransitionGapMs = -1;
+    private volatile int lastTransitionIndex = -1;
 
     public static MediaPlaybackService get() {
         return instance;
@@ -90,9 +96,15 @@ public class MediaPlaybackService extends MediaSessionService {
                 .build();
 
         player.addListener(new Player.Listener() {
+            @Override public void onMediaItemTransition(androidx.media3.common.MediaItem item, int reason) {
+                lastTransitionAtMs = System.currentTimeMillis();
+                lastTransitionGapMs = nearEndAtMs > 0 ? lastTransitionAtMs - nearEndAtMs : -1;
+                nearEndAtMs = 0;
+                lastTransitionIndex = player == null ? -1 : player.getCurrentMediaItemIndex();
+                snapshot();
+            }
             @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) { snapshot(); }
             @Override public void onPlaybackStateChanged(int playbackState) { snapshot(); }
-            @Override public void onMediaItemTransition(androidx.media3.common.MediaItem item, int reason) { snapshot(); }
             @Override public void onIsPlayingChanged(boolean isPlaying) { snapshot(); }
         });
         snapshot();
@@ -139,6 +151,10 @@ public class MediaPlaybackService extends MediaSessionService {
             stateIndex = player.getCurrentMediaItemIndex();
             statePositionMs = player.getCurrentPosition();
             stateSessionId = player.getAudioSessionId();
+            long dur = player.getDuration();
+            if (dur > 0 && player.getCurrentPosition() >= dur - 400 && nearEndAtMs == 0) {
+                nearEndAtMs = System.currentTimeMillis();
+            }
             stateReady = true;
         } catch (Throwable ignored) { /* a snapshot must never break playback */ }
     }
@@ -154,6 +170,10 @@ public class MediaPlaybackService extends MediaSessionService {
     }
 
     public int sessionId() { return stateSessionId; }
+
+    /** The measured gap across the last track change, in ms, or -1 if unknown. */
+    public long lastTransitionGap() { return lastTransitionGapMs; }
+    public int lastTransitionTo() { return lastTransitionIndex; }
     public boolean playing() { return statePlayWhenReady; }
 
 }

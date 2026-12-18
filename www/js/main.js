@@ -667,6 +667,10 @@ async function handleAction(act, el) {
       const notifLine = d.notificationsAllowed === false
         ? 'الإشعارات مرفوضة: الكارت على شاشة القفل مش هيظهر لحد ما تسمح بيها من إعدادات التليفون.'
         : d.notificationsAllowed === true ? 'الإشعارات مسموحة.' : '';
+      const gap = typeof d.transitionGapMs === 'number' ? d.transitionGapMs : -1;
+      const gapLine = gap >= 0
+        ? `الانتقال بين الأغاني: ${gap} مللي ثانية${gap < 120 ? ' (متصل)' : ''}`
+        : 'الانتقال بين الأغاني: لسه ما اتقاسش، سيب أغنيتين يخلصوا ورا بعض';
       const self = sum.self;
       const selfLine = self.last
         ? `Self check: ${self.count} recorded, last was ${self.last.reason === 'launch' ? 'at launch' : 'on return to the app'} - session ${self.last.session}, notification ${self.last.notification === true ? 'posted' : self.last.notification === false ? 'MISSING' : 'unknown'}, sound ${self.last.musicActive === true ? 'live' : self.last.musicActive === false ? 'silent' : 'unknown'}`
@@ -678,6 +682,7 @@ async function handleAction(act, el) {
             <p>${esc(selfLine)}</p>
             <p>${esc(errLine)}</p>
             ${notifLine ? `<p>${esc(notifLine)}</p>` : ''}
+            <p>${esc(gapLine)}</p>
             <p>${esc(upLine)}</p>
             <p>${esc(playLine)}</p>
             <p>${esc(eqLine)}</p>

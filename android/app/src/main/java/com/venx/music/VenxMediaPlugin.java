@@ -227,6 +227,8 @@ public class VenxMediaPlugin extends Plugin {
         // the phone has a notification to show at all
         MediaPlaybackService svc = MediaPlaybackService.get();
         ret.put("session", svc == null ? "no service" : svc.describe());
+        ret.put("transitionGapMs", svc == null ? -1 : svc.lastTransitionGap());
+        ret.put("transitionTo", svc == null ? -1 : svc.lastTransitionTo());
         // Facts the phone itself can confirm, so nobody has to be asked to look.
         try {
             android.app.NotificationManager nm =
