@@ -787,3 +787,11 @@ body.select-on #view{ padding-bottom:96px; }
 .dup-text b{ font-size:14px; }
 .dup-text span{ font-size:12px; color:var(--muted); }
 .dup-row .btn{ height:36px; padding:0 12px; font-size:12.5px; }
+
+/* a track with no cover gets a deliberate tile, not a blank square */
+.art-box.track-art .art-ph-layer span{ font-size:17px; font-weight:700; color:rgba(255,255,255,.86); }
+.art-box.track-art .art-ph-layer{
+  background:linear-gradient(155deg,
+    hsl(var(--ph-h, 30) 26% 36%),
+    hsl(calc(var(--ph-h, 30) + 34) 30% 16%));
+}
