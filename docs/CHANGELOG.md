@@ -15,6 +15,13 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.48
+- Transfer from a computer over the local network: the phone serves a small
+  upload page, files land in the library as they arrive, and the server stops
+  when the sheet is left or stopped.
+- Start on connect: off by default, with separate switches for wired headphones
+  and Bluetooth. It resumes only when something is queued.
+
 ## 0.2.46
 - Folders are a two-column grid of picture tiles: cover or mosaic filling the
   tile, name and count over a scrim, parent kept for same-named folders.

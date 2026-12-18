@@ -38,6 +38,7 @@ speed at 600 tracks, coverless placeholder, measured loudness job.
 Proven on the device: background playback and the lock-screen card (0.2.26,
 confirmed by Ahmed with a screenshot of the shade).
 
-Not started, and cannot be finished without him: Google Drive import (needs his
-authorisation), transfer from a computer over Wi-Fi, auto-play on headphone or
-Bluetooth connect (both need a device pass).
+Written but unverified on a device: transfer from a computer over Wi-Fi, and
+start on connect (both need a phone to prove).
+
+Not started: Google Drive import, which waits for his authorisation.
