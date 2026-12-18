@@ -15,6 +15,22 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.69
+- A catalog preview stops when the library takes the speaker and when he leaves
+  the screen.
+
+## 0.2.68
+- Bluetooth resume asks for its permission when he turns the switch on, says why
+  before the prompt, and explains the limit if he refuses.
+
+## 0.2.67
+- Auto-play on connect lives in the playback service, so wired headphones resume
+  with the app closed.
+
+## 0.2.66
+- Wi-Fi transfer shows a QR and a four-digit code, uploads without the code are
+  refused, and received files are imported with their tags.
+
 ## 0.2.65
 - Folder tiles are built from the covers inside them: four different covers in a
   mosaic, two or three filling every cell, one filling the tile, none keeping the
