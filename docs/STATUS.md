@@ -11,7 +11,7 @@ on a phone.
 | Search | yes | yes (query returns rows) | no |
 | Favourites, recently played | yes | yes (favourite a track, it appears in Favourites) | no |
 | Sorting | yes | yes (sheet opens, artist sort reorders) | no |
-| Playlists | yes | yes (create, list) | no |
+| Playlists | yes (create, name, add, reorder, delete, in the folders grid) | yes (create, add, reorder persisted, delete confirm) | no |
 | Catalog search + 30s preview | yes | yes (live search, 20 results) | no |
 | Download a direct link | yes | yes (real public file added, 404 leaves library untouched) | no |
 | Folders (name, parent, mosaic, no paths) | yes | yes | no |
@@ -28,6 +28,10 @@ on a phone.
 | Catalog search + preview | yes | yes | no |
 | Download: direct link, Internet Archive | yes | yes (real file added) | no |
 | Pause/resume integrity | yes | not applicable | no |
+| Queue editing (move, remove, reaches the player) | yes | yes (model + sheet, order re-sent to native) | no |
+| Lyrics timing offset per track | yes | yes (control renders, saves per track) | no |
+| Audio interruptions (calls, other apps) | yes (counts focus loss and resume) | yes (line renders) | **no — needs a real call** |
+| Multi-select + bulk actions | yes (press and hold, containers, queue/playlist/tags/edit/delete) | yes (3 selected, queue added 3, album took 3) | no |
 | Crash log write + read | yes | partial (write path) | no |
 | Import from media database | yes | no | no |
 | Gapless | not wired | - | - |
