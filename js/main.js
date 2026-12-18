@@ -84,7 +84,7 @@ function parseHash() {
 // listed falls back to the library, so a new screen is never a dead end.
 // Which tab owns a route, and where that tab's home is.
 function tabIn(route, tab) {
-  const libraryFamily = ['library', 'folder', 'artist', 'album', 'genre', 'playlist'];
+  const libraryFamily = ['library', 'folder', 'artist', 'album', 'genre', 'playlist', 'stats'];
   if (tab === 'library') return libraryFamily.includes(route.name);
   return route.name === tab;
 }
@@ -122,7 +122,7 @@ function routeParent(route) {
     // a library tab is one step below the library itself
     return route.param && tabs.includes(route.param) ? '#/library' : null;
   }
-  if (route.name === 'recent' || route.name === 'favourites') return '#/library';
+  if (route.name === 'recent' || route.name === 'favourites' || route.name === 'stats') return '#/library';
   switch (route.name) {
     case 'folder': return '#/library/folders';
     case 'artist': return '#/library/artists';
@@ -174,6 +174,7 @@ async function render(opts = {}) {
   switch (route.name) {
     case 'library': await V.renderLibrary(); $('#viewTitle').textContent = t('library'); break;
     case 'recent': V.renderRecent(); $('#viewTitle').textContent = t('recent'); break;
+    case 'stats': V.renderStats(); $('#viewTitle').textContent = t('listening'); break;
     case 'favourites': V.renderFavourites(); $('#viewTitle').textContent = t('favourites'); break;
     case 'search': V.renderSearch(); $('#viewTitle').textContent = t('search'); break;
     case 'settings': await V.renderSettings(); $('#viewTitle').textContent = t('settings'); break;

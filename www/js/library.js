@@ -768,6 +768,29 @@ export async function clearLibrary() {
   bus.emit('library', lib);
 }
 
+// What the play counts already know, put in one place.
+export function listeningStats() {
+  const played = lib.tracks.filter((t) => (t.playCount || 0) > 0);
+  const totalPlays = played.reduce((n, t) => n + (t.playCount || 0), 0);
+  const topTracks = played.slice()
+    .sort((a, b) => (b.playCount - a.playCount) || ((b.playedAt || 0) - (a.playedAt || 0)))
+    .slice(0, 10);
+  const byArtist = new Map();
+  for (const t of played) {
+    const names = splitArtists(t.artist);
+    for (const name of (names.length ? names : ['Unknown artist'])) {
+      const e = byArtist.get(name) || { name, plays: 0, tracks: 0 };
+      e.plays += t.playCount || 0;
+      e.tracks += 1;
+      byArtist.set(name, e);
+    }
+  }
+  const topArtists = [...byArtist.values()].sort((a, b) => b.plays - a.plays).slice(0, 10);
+  const hours = lib.tracks.reduce((n, t) => n + (t.duration || 0), 0) / 3600;
+  const lastPlayed = played.reduce((max, t) => Math.max(max, t.playedAt || 0), 0);
+  return { played: played.length, totalPlays, hours, topTracks, topArtists, lastPlayed };
+}
+
 export function stats() {
   const total = lib.tracks.reduce((n, t) => n + (t.duration || 0), 0);
   const albumsCount = new Set(lib.tracks.map((t) => t.albumKey)).size;

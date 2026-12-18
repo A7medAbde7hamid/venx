@@ -1,6 +1,6 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
-import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, keepOneOf } from './library.js';
+import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listeningStats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, keepOneOf } from './library.js';
 import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, toastAction, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
@@ -254,8 +254,12 @@ export async function renderLibrary() {
              <span class="track-name">${t('newPlaylist')}</span>
              <span class="track-sub">${t('playlistEmptyHint')}</span></button>`}</div>
     </section>`;
+  const listeningLink = `<button class="listening-link" data-nav="stats">
+      <svg class="ico"><use href="#i-eq"/></svg><span>${t('listening')}</span>
+      <span class="val">${t('listeningOpen')}</span></button>`;
   const tabs = [['songs', 'Tracks'], ['albums', 'Albums'], ['artists', 'Artists'], ['genres', 'Genres'], ['folders', 'Folders']];
   const head = `
+    ${listeningLink}
     ${playlistShelf}
     ${justAdded.length ? `<section class="section" style="margin-top:14px">
       <div class="section-head"><h2 class="section-title">${t('justAdded')}</h2></div>
@@ -755,6 +759,52 @@ export async function renderPlaylist(id) {
   viewState.vlist.set(list);
 }
 
+
+// ---------- listening ----------
+// Built only from what the app already records: a play count and when it was
+// last played. Nothing here is invented, and an empty history says so.
+export function renderStats() {
+  const view = $('#view');
+  const st = listeningStats();
+  const hours = st.hours >= 1 ? st.hours.toFixed(1) : st.hours.toFixed(2);
+  if (!st.played) {
+    view.innerHTML = `<div class="empty"><h3>${t('statsEmpty')}</h3><p>${t('statsEmptyHint')}</p></div>`;
+    return;
+  }
+  const tile = (n, label) => `<div class="stat-tile"><b>${n}</b><span>${label}</span></div>`;
+  const maxPlays = st.topTracks[0]?.playCount || 1;
+  view.innerHTML = `
+    <div class="stat-grid">
+      ${tile(st.totalPlays.toLocaleString(), t('statPlays'))}
+      ${tile(st.played.toLocaleString(), t('statTracksPlayed'))}
+      ${tile(hours, t('statHours'))}
+    </div>
+    <section class="section">
+      <div class="section-head"><h2 class="section-title">${t('mostPlayed')}</h2></div>
+      <div class="stat-list">
+        ${st.topTracks.map((tr, i) => `<button class="stat-row" data-track-id="${esc(tr.id)}" data-ctx="stats">
+          <span class="stat-num">${i + 1}</span>
+          <span class="track-meta"><span class="track-name" dir="auto">${esc(tr.title)}</span>
+            <span class="track-sub" dir="auto">${esc(tr.artist || '')}</span></span>
+          <span class="stat-count">${tr.playCount}</span>
+          <span class="stat-bar" style="--w:${Math.round((tr.playCount / maxPlays) * 100)}%"></span>
+        </button>`).join('')}
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-head"><h2 class="section-title">${t('topArtists')}</h2></div>
+      <div class="stat-list">
+        ${st.topArtists.map((a, i) => `<button class="stat-row" data-artist-key="${esc(a.name.toLowerCase())}">
+          <span class="stat-num">${i + 1}</span>
+          <span class="track-meta"><span class="track-name" dir="auto">${esc(a.name)}</span>
+            <span class="track-sub">${fmtCount(a.tracks, 'track')}</span></span>
+          <span class="stat-count">${a.plays}</span>
+        </button>`).join('')}
+      </div>
+    </section>
+    <div style="height:20px"></div>`;
+}
+
 // ---------- settings ----------
 function autoPlaySummary(s) {
   const ap = s.autoPlay || {};
@@ -993,7 +1043,7 @@ export async function renderSettings() {
     <div class="set-group" id="g-about"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.94</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.95</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>

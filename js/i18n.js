@@ -616,3 +616,26 @@ Object.assign(STR.ar, {
   tCrossfadeOn: 'تلاشي {sec} ثانية عند الوصلة',
   tCrossfadeOff: 'التلاشي مقفول',
 });
+
+Object.assign(STR.en, {
+  listening: 'Listening',
+  listeningOpen: 'Open',
+  statPlays: 'plays',
+  statTracksPlayed: 'tracks played',
+  statHours: 'hours of music',
+  mostPlayed: 'Most played',
+  topArtists: 'Top artists',
+  statsEmpty: 'Nothing played yet',
+  statsEmptyHint: 'Play a few songs and this screen fills itself in.',
+});
+Object.assign(STR.ar, {
+  listening: 'سماعك',
+  listeningOpen: 'افتح',
+  statPlays: 'مرة تشغيل',
+  statTracksPlayed: 'أغنية اتشغلت',
+  statHours: 'ساعة موسيقى',
+  mostPlayed: 'الأكثر تشغيل',
+  topArtists: 'أكتر فنانين',
+  statsEmpty: 'لسه مفيش حاجة اتشغلت',
+  statsEmptyHint: 'شغّل كام أغنية والشاشة دي هتتعبى لوحدها.',
+});

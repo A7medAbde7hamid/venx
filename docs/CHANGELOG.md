@@ -15,6 +15,11 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.95
+- Listening stats as a screen of its own, in Library: plays, tracks played and
+  hours at the top, then Most played and Top artists, both ranked from the play
+  counts the app already kept. An empty history says so instead of showing zeroes.
+
 ## 0.2.94
 - Fade between tracks, with a length he sets (off, 2, 4, 6, 8 seconds) in
   Settings under Playback. The outgoing track eases down over the last N seconds
