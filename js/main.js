@@ -82,6 +82,40 @@ function parseHash() {
 
 // Where back goes from a screen that is not the home. A screen that is not
 // listed falls back to the library, so a new screen is never a dead end.
+// Which tab owns a route, and where that tab's home is.
+function tabIn(route, tab) {
+  const libraryFamily = ['library', 'folder', 'artist', 'album', 'genre', 'playlist'];
+  if (tab === 'library') return libraryFamily.includes(route.name);
+  return route.name === tab;
+}
+
+function tabRoot(tab) { return `#/${tab}`; }
+
+// Where each tab was last left. Tabs keep their own place; only a second tap on
+// the active tab resets it.
+const tabMemory = {};
+function rememberTab(route) {
+  const tabs = ['library', 'search', 'favourites', 'settings'];
+  const owner = tabs.find((tb) => tabIn(route, tb));
+  if (owner) tabMemory[owner] = `#/${route.name}${route.param ? `/${encodeURIComponent(route.param)}` : ''}`;
+}
+function lastInTab(tab) {
+  const h = tabMemory[tab];
+  if (!h) return null;
+  const r = parseHashOf(h);
+  return tabIn(r, tab) ? h : null;
+}
+function parseHashOf(hash) {
+  const raw = String(hash || '').replace(/^#\/?/, '');
+  const [name = 'library', ...rest] = raw.split('/');
+  return { name: name || 'library', param: rest.map(decodeURIComponent).join('/') };
+}
+
+function atTabRoot(route, tab) {
+  if (tab !== 'library') return route.name === tab;
+  return route.name === 'library' && !route.param;
+}
+
 function routeParent(route) {
   const tabs = ['folders', 'artists', 'albums', 'genres', 'songs'];
   if (route.name === 'library') {
@@ -119,6 +153,7 @@ const ACTION_ICONS = { sort: 'i-sort', import: 'i-folder-plus', select: 'i-check
 async function render(opts = {}) {
   const keepY = opts.keepScroll ? window.scrollY : 0;
   const route = parseHash();
+  rememberTab(route);
   // a preview belongs to the catalog screen and nowhere else
   if (route.name !== 'catalog') import('./catalog.js').then((c) => c.stopPreview()).catch(() => {});
   state.route = route;
@@ -293,7 +328,20 @@ function showImportReport(r) {
 function wire() {
   document.addEventListener('click', async (e) => {
     const navBtn = e.target.closest('[data-nav]');
-    if (navBtn) { location.hash = `#/${navBtn.dataset.nav}`; return; }
+    if (navBtn) {
+      const tab = navBtn.dataset.nav;
+      const route = parseHash();
+      // Tapping the tab you are already in returns to that tab's home; tapping
+      // another tab switches without resetting where you were in it.
+      if (tabIn(route, tab)) {
+        // second tap on the tab you are in: back to that tab's home
+        if (!atTabRoot(route, tab)) { location.hash = tabRoot(tab); return; }
+        return;
+      }
+      // switching tabs puts you back where you left that tab
+      location.hash = lastInTab(tab) || tabRoot(tab);
+      return;
+    }
     const plBtn = e.target.closest('[data-playlist]');
     if (plBtn) { location.hash = `#/playlist/${encodeURIComponent(plBtn.dataset.playlist)}`; return; }
     if (e.target.closest('#backBtn')) { history.length > 1 ? history.back() : (location.hash = '#/library'); return; }
