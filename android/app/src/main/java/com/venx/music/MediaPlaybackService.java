@@ -77,6 +77,12 @@ public class MediaPlaybackService extends MediaSessionService {
     private volatile long nearEndAtMs = 0;
     private volatile long lastTransitionAtMs = 0;
     private volatile long lastTransitionGapMs = -1;
+    // A call takes audio focus away. The platform player pauses and gives it
+    // back only if it was playing, and these two counters are the phone's own
+    // record that it happened, so "does a call stop the music" needs no guess.
+    private volatile int focusPauses = 0;
+    private volatile int focusResumes = 0;
+    private volatile long lastFocusAtMs = 0;
     private volatile int lastTransitionIndex = -1;
 
     public static MediaPlaybackService get() {
@@ -209,7 +215,16 @@ public class MediaPlaybackService extends MediaSessionService {
                 lastTransitionIndex = player == null ? -1 : player.getCurrentMediaItemIndex();
                 snapshot();
             }
-            @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) { snapshot(); }
+            @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+                if (reason == androidx.media3.common.Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
+                    focusPauses++;
+                    lastFocusAtMs = System.currentTimeMillis();
+                } else if (playWhenReady && lastFocusAtMs > 0) {
+                    // focus came back and the player picked the track up again
+                    focusResumes++;
+                }
+                snapshot();
+            }
             @Override public void onPlaybackStateChanged(int playbackState) { snapshot(); }
             @Override public void onIsPlayingChanged(boolean isPlaying) {
                 if (isPlaying && loadStartedAt > 0 && firstAudioAt == 0) {
@@ -304,6 +319,9 @@ public class MediaPlaybackService extends MediaSessionService {
 
     /** The measured gap across the last track change, in ms, or -1 if unknown. */
     public long lastTransitionGap() { return lastTransitionGapMs; }
+    public int focusPauses() { return focusPauses; }
+    public int focusResumes() { return focusResumes; }
+    public long lastFocusAt() { return lastFocusAtMs; }
     public int lastTransitionTo() { return lastTransitionIndex; }
     public boolean playing() { return statePlayWhenReady; }
 

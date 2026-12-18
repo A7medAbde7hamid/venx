@@ -15,6 +15,19 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.82
+- Interruptions are recorded by the phone: the service counts each time the
+  system took audio away (a call, another app) and each time playback picked
+  itself back up, and Device check prints both numbers. The player pauses on
+  interruption and resumes only when it was the one playing.
+
+## 0.2.81
+- The queue is editable: a grab handle on each row moves a track, a sideways
+  swipe removes it, and both re-send the whole queue to the native player with
+  the current track's new index, so the list and the player never disagree.
+- Lyrics timing offset per track: -0.2 / 0.0 / +0.2 under the lyrics, saved for
+  that one track.
+
 ## 0.2.80
 - Gapless handover: the player never pauses at a media boundary, so MP3 and AAC
   join sample-accurately and other formats hand over without a restart.

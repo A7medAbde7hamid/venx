@@ -899,6 +899,14 @@ async function handleAction(act, el) {
       const gapLine = gap >= 0
         ? `الانتقال بين الأغاني: ${gap} مللي ثانية${gap < 120 ? ' (متصل)' : ''}`
         : 'الانتقال بين الأغاني: لسه ما اتقاسش، سيب أغنيتين يخلصوا ورا بعض';
+      // Calls and other apps that take the audio: the phone player pauses and
+      // hands the sound back afterwards, and it only picks up again if it was
+      // the one playing. This line is the count of times that actually happened.
+      const fp = typeof d.focusPauses === 'number' ? d.focusPauses : 0;
+      const fr = typeof d.focusResumes === 'number' ? d.focusResumes : 0;
+      const focusLine = fp === 0
+        ? 'المقاطعات: مفيش مكالمة أو تطبيق وقف الصوت لحد دلوقتي'
+        : `المقاطعات: ${fp} مرة وقف الصوت (مكالمة أو تطبيق تاني)، رجع يشتغل لوحده ${fr} مرة`;
       const self = sum.self;
       const selfLine = self.last
         ? `Self check: ${self.count} recorded, last was ${self.last.reason === 'launch' ? 'at launch' : 'on return to the app'} - session ${self.last.session}, notification ${self.last.notification === true ? 'posted' : self.last.notification === false ? 'MISSING' : 'unknown'}, sound ${self.last.musicActive === true ? 'live' : self.last.musicActive === false ? 'silent' : 'unknown'}`
@@ -911,6 +919,7 @@ async function handleAction(act, el) {
             <p>${esc(errLine)}</p>
             ${notifLine ? `<p>${esc(notifLine)}</p>` : ''}
             <p>${esc(gapLine)}</p>
+            <p>${esc(focusLine)}</p>
             <p>${esc(settingsLine)}</p>
             <p>${esc(hiddenLine)}</p>
             <p>${esc(cardLine)}</p>

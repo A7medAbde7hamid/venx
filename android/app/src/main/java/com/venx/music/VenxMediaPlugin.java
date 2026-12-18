@@ -244,6 +244,9 @@ public class VenxMediaPlugin extends Plugin {
         ret.put("hasPrev", svc != null && svc.hasPrev());
         ret.put("transitionGapMs", svc == null ? -1 : svc.lastTransitionGap());
         ret.put("transitionTo", svc == null ? -1 : svc.lastTransitionTo());
+        ret.put("focusPauses", svc == null ? 0 : svc.focusPauses());
+        ret.put("focusResumes", svc == null ? 0 : svc.focusResumes());
+        ret.put("lastFocusAtMs", svc == null ? 0 : svc.lastFocusAt());
         // Facts the phone itself can confirm, so nobody has to be asked to look.
         try {
             android.app.NotificationManager nm =
