@@ -974,3 +974,6 @@ html[dir="rtl"] .scroller{
 .card-title, .card-sub{ text-align:center; }
 .card{ align-items:center; }
 .card .card-art{ align-self:center; }
+
+.np-tool span{ white-space:nowrap; font-size:11px; }
+.np-row{ gap:40px; }
