@@ -31,3 +31,7 @@ on a phone.
 | Crash log write + read | yes | partial (write path) | no |
 | Import from media database | yes | no | no |
 | Gapless | not wired | - | - |
+
+| Backup and restore | yes | yes (export, change, restore round trip) | no |
+| Duplicate detection | yes | yes (group found, keep-one removed the extra) | no |
+| Loudness measurement (job) | yes | not applicable (needs a phone decoder) | no |

@@ -16,6 +16,13 @@
 - Direct link download into the library.
 
 ## Unreleased
+- Backup and restore: the tags, favourites, covers, playlists and settings, as a
+  file. The audio is never touched.
+- Duplicate detection: same title, artist and length; keep the copy that carries
+  the most work, drop the rest from the library without touching the files.
+- The loudness pass runs as a background job with progress, resume, a battery
+  pause and a stand-aside while music plays.
+
 - Catalog search with 30-second previews, labelled preview-only.
 - Download a direct link, and download full tracks from Internet Archive.
 - Folders show their own name, a cover mosaic and no paths; disclosure chevrons
