@@ -676,3 +676,22 @@ body[data-playing="false"] #np .np-bg{ animation:none !important; }
 
 /* in Arabic the count belongs after the word, not glued to it */
 .filter-chip i{ margin-left:0; margin-inline-start:6px; }
+
+/* ---------- catalog results: preview-only, and it says so ---------- */
+.cat-search{ display:flex; gap:8px; margin-bottom:12px; }
+.cat-search input{
+  flex:1; height:42px; padding:0 14px; border-radius:12px; border:1px solid var(--line);
+  background:var(--bg-2); color:var(--text); font-size:14px;
+}
+.cat-results{ display:flex; flex-direction:column; gap:2px; }
+.cat-row{ display:flex; align-items:center; gap:12px; padding:9px 2px; border-bottom:1px solid var(--line); }
+.cat-art{ width:48px; height:48px; border-radius:8px; overflow:hidden; background:var(--bg-2); flex:none; }
+.cat-art img{ width:100%; height:100%; object-fit:cover; }
+.cat-text{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.cat-text b{ font-size:14.5px; font-weight:600; }
+.cat-text span{ font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cat-badge{ font-style:normal; font-size:10.5px; color:var(--muted); opacity:.8; }
+.cat-play{
+  flex:none; height:34px; padding:0 14px; border-radius:999px; border:1px solid var(--line-strong);
+  color:var(--text); font-size:12.5px; background:transparent;
+}

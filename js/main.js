@@ -86,6 +86,7 @@ const TOPBAR = {
   favourites: { kicker: 'Your picks', title: 'Favourites', actions: ['import'] },
   search: { kicker: 'Find', title: 'Search', actions: [] },
   settings: { kicker: 'Venx', title: 'Settings', actions: [] },
+  catalog: { kicker: 'Venx', title: '', actions: [] },
   album: { kicker: 'Album', title: '', actions: [] },
   genre: { kicker: 'Genre', title: '', actions: [] },
   artist: { kicker: 'Artist', title: '', actions: [] },
@@ -116,6 +117,7 @@ async function render(opts = {}) {
     case 'favourites': V.renderFavourites(); $('#viewTitle').textContent = t('favourites'); break;
     case 'search': V.renderSearch(); $('#viewTitle').textContent = t('search'); break;
     case 'settings': await V.renderSettings(); $('#viewTitle').textContent = t('settings'); break;
+    case 'catalog': V.renderCatalog(); $('#viewTitle').textContent = t('catalogTitle'); break;
     case 'album': V.renderAlbum(route.param); $('#viewTitle').textContent = V.albumTitleFor(route.param) || 'Album'; break;
     case 'artist': V.renderArtist(route.param); $('#viewTitle').textContent = V.artistNameFor(route.param) || 'Artist'; break;
     case 'folder': V.renderFolder(route.param); $('#viewTitle').textContent = 'Folder'; break;
@@ -323,6 +325,19 @@ function wire() {
 
     const act = e.target.closest('[data-act]');
     if (act) { await handleAction(act.dataset.act, act); return; }
+
+    // catalog search and preview
+    const catPlay = e.target.closest('[data-cat-play]');
+    if (catPlay) {
+      const { playPreview, stopPreview, previewing } = await import('./catalog.js');
+      const id = catPlay.dataset.catPlay;
+      const item = (V.viewState.catalogResults || []).find((r) => r.id === id);
+      if (previewing() === id) { stopPreview(); } else if (item) { await playPreview(item); }
+      V.runCatalogSearch($('#catInput')?.value || '');
+      return;
+    }
+    if (e.target.closest('#catGo')) { V.runCatalogSearch($('#catInput')?.value || ''); return; }
+    if (e.target.closest('[data-act="open-catalog"]')) { location.hash = '#/catalog'; return; }
 
     // seek targets that are not inside the player
     if (e.target.closest('#pbMain')) openNP();
