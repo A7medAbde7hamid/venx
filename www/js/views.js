@@ -208,6 +208,10 @@ export async function renderLibrary() {
       <button class="tab-sort" data-act="sort-sheet" aria-label="Sort"><svg class="ico"><use href="#i-sort"/></svg></button>
     </div>
     <div class="lib-stats">${st.tracks.toLocaleString()} tracks · ${st.albums.toLocaleString()} albums · ${fmtTime(st.seconds)}</div>
+    ${s.view === 'songs' ? `<div class="filter-row">
+      ${[['all', 'All'], ['untagged', 'No album name'], ['nocover', 'No cover'], ['fav', 'Favourites']]
+        .map(([k, label]) => `<button class="filter-chip ${(s.filter || 'all') === k ? 'is-on' : ''}" data-filter="${k}">${label}</button>`).join('')}
+    </div>` : ''}
   `;
 
   if (s.view === 'albums') {
@@ -254,12 +258,25 @@ export async function renderLibrary() {
     return;
   }
 
-  const list = sortedTracks(lib.tracks, s.sort, s.sortDir);
+  const filter = s.filter || 'all';
+  const base = filter === 'untagged' ? lib.tracks.filter((t) => !t.album)
+    : filter === 'nocover' ? lib.tracks.filter((t) => !t.artId)
+    : filter === 'fav' ? lib.tracks.filter((t) => t.fav)
+    : lib.tracks;
+  const list = sortedTracks(base, s.sort, s.sortDir);
   viewState.list = list;
   viewState.context = 'Library';
-  view.innerHTML = `${head}<div class="tracks" id="trackList"></div>`;
+  const emptyMsg = filter === 'untagged' ? 'Every track already has an album name.'
+    : filter === 'nocover' ? 'Every track already has a cover.'
+    : filter === 'fav' ? 'Nothing is marked as a favourite yet.'
+    : 'Nothing to show.';
+  view.innerHTML = list.length
+    ? `${head}<div class="tracks" id="trackList"></div>`
+    : `${head}<div class="empty"><h3>Nothing here</h3><p>${esc(emptyMsg)}</p>
+        <button class="btn btn-ghost" data-filter="all">Show all tracks</button></div>`;
   hydrateArt(view);
   const mount = $('#trackList');
+  if (!mount) return;
   if (viewState.vlist) viewState.vlist.destroy();
   viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
   viewState.vlist.set(list);

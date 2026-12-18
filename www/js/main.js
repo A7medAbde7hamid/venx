@@ -269,6 +269,13 @@ function wire() {
     const themeTile = e.target.closest('[data-theme-set]');
     if (themeTile) { await setSettings({ theme: themeTile.dataset.themeSet }); await applyTheme(); V.renderSettings(); return; }
 
+    const filterEl = e.target.closest('[data-filter]');
+    if (filterEl) {
+      await setSettings({ filter: filterEl.dataset.filter });
+      await render();
+      return;
+    }
+
     const mixEl = e.target.closest('[data-mix]');
     if (mixEl) {
       const { mixes } = await import('./library.js');
