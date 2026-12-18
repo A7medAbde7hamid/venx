@@ -6,6 +6,8 @@ import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSh
 import { getSettings, setSettings } from './db.js';
 import { t } from './i18n.js';
 import { lib as libState } from './library.js';
+// a native bridge that is missing or unhappy must never take a screen with it
+const canNative = () => { try { return native.available(); } catch { return false; } };
 import { searchCatalog, searchArchive, archiveFileUrl, playPreview, stopPreview, previewing } from './catalog.js';
 import { seekUI } from './seek.js';
 import { native } from './native.js';
@@ -341,7 +343,7 @@ export async function renderLibrary() {
 }
 
 function onboarding() {
-  if (native.available()) return nativeOnboarding();
+  if (canNative()) return nativeOnboarding();
   return `<div class="onboard">
     <div class="onboard-kicker">Venx</div>
     <h2>Bring your<br><em>whole</em> library.</h2>
@@ -811,7 +813,7 @@ export async function renderSettings() {
           <span class="set-row-text"><b>Add a folder</b><span>Point Venx at another folder</span></span></button>
         <button class="set-row" data-act="import-files"><svg class="ico"><use href="#i-upload"/></svg>
           <span class="set-row-text"><b>Pick files</b><span>Choose individual files from anywhere</span></span></button>
-        ${native.available() ? `<button class="set-row" data-act="import-native"><svg class="ico"><use href="#i-phone"/></svg>
+        ${canNative() ? `<button class="set-row" data-act="import-native"><svg class="ico"><use href="#i-phone"/></svg>
           <span class="set-row-text"><b>Scan this device</b><span>Read Android's media library</span></span></button>` : ''}
       </div>
     </div>
@@ -833,7 +835,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.61</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.62</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1400,7 +1402,7 @@ export async function openEqualizerSheet() {
   const eq = st.eq || { enabled: false, bands: [0, 0, 0, 0, 0], preset: 'flat' };
   const info = await native.equalizerInfo();
   const bands = (eq.bands && eq.bands.length ? eq.bands : [0, 0, 0, 0, 0]).slice(0, 5);
-  const support = native.available() && info?.ok === false
+  const support = canNative() && info?.ok === false
     ? `<p class="ef-note">This phone did not give Venx an audio session to shape, so the sliders will move but the sound will not change.</p>`
     : '';
   openSheet({
@@ -1428,7 +1430,7 @@ export async function openEqualizerSheet() {
       const state = { enabled: eq.enabled, bands: bands.slice(), preset: eq.preset || 'flat' };
       const apply = async () => {
         await setSettings({ eq: state });
-        if (native.available()) {
+        if (canNative()) {
           const res = await native.setEqualizer(state.enabled, state.bands);
           import('./diag.js').then((d) => d.equalizer(res)).catch(() => {});
         }
@@ -1609,7 +1611,7 @@ export async function openAutoPlaySheet() {
 
 export async function openWifiSheet() {
   const { native } = await import('./native.js');
-  if (!native.available()) { toast(t('wifiUnavailable')); return; }
+  if (!canNative()) { toast(t('wifiUnavailable')); return; }
   let received = 0;
   let running = false;
   const body = () => `<div class="bulk-edit">
