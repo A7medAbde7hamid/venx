@@ -61,7 +61,13 @@ export async function startJob({ batch = Infinity } = {}) {
       await saveState(state);
       break;
     }
-    const res = await native.analyseLoudness(t.uri || t.relPath || t.name);
+    // The measurement needs something the phone can open: a media-store URI for
+    // a file in the device library, the path for a picked file. Passing a
+    // relative path was why every track failed and the count never moved.
+    const uri = t.nativeId
+      ? `content://media/external/audio/media/${t.nativeId}`
+      : (t.uri || t.relPath || t.name);
+    const res = await native.analyseLoudness(uri);
     if (res?.ok && typeof res.db === 'number') {
       t.loudDb = res.db;
       t.loudSource = 'measured';
@@ -70,6 +76,7 @@ export async function startJob({ batch = Infinity } = {}) {
     } else {
       state.failed += 1;
       state.lastError = res?.error || 'unknown';
+      if (state.failed <= 3) import('./diag.js').then((d) => d.log('loud-fail', { uri, error: state.lastError })).catch(() => {});
     }
     processed += 1;
     if (processed % 5 === 0) await saveState(state);

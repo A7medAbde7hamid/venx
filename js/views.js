@@ -844,7 +844,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.76</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.77</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1643,17 +1643,19 @@ export async function openWifiSheet() {
   if (!canNative()) { toast(t('wifiUnavailable')); return; }
   let received = 0;
   let running = false;
-  const body = () => `<div class="bulk-edit">
-      <p class="dup-safe" style="margin:0">${esc(t('wifiHint'))}</p>
-      <div class="wifi-qr" id="wifiQr"></div>
-      <div class="wifi-url" id="wifiUrl">—</div>
-      <div class="wifi-code" id="wifiCode" hidden></div>
-      <div class="wifi-row">
-        <button class="btn btn-primary" id="wifiToggle">${esc(t('wifiStart'))}</button>
-        <span class="wifi-state" id="wifiState">${esc(t('wifiStopped'))}</span>
+  // Three states, one layout: not started, running, stopped. The address, the
+  // code and the QR only exist while the server is up, so they are not shown as
+  // an empty box before there is anything to put in them.
+  const body = () => `<div class="wifi-body">
+      <p class="wifi-lead" id="wifiState">${esc(t('wifiStopped'))}</p>
+      <div class="wifi-qr" id="wifiQr" hidden></div>
+      <div class="wifi-addr" id="wifiAddr" hidden>
+        <div class="wifi-url" id="wifiUrl"></div>
+        <div class="wifi-code" id="wifiCode" hidden></div>
       </div>
-      <p class="dup-safe" style="margin:0">${esc(t('wifiNote'))}</p>
-      <p class="dup-safe" id="wifiCount" style="margin:0"></p>
+      <button class="btn btn-primary wifi-btn" id="wifiToggle">${esc(t('wifiStart'))}</button>
+      <p class="wifi-note" id="wifiNoteText">${esc(t('wifiHint'))}</p>
+      <p class="wifi-note" id="wifiCount"></p>
     </div>`;
   openSheet({
     title: t('wifiTitle'),
@@ -1684,18 +1686,23 @@ export async function openWifiSheet() {
           running = false;
           btn.textContent = t('wifiStart');
           stateEl.textContent = t('wifiStopped');
-          urlEl.textContent = '—';
+          urlEl.textContent = '';
+          const addrBox = host.querySelector('#wifiAddr');
+          if (addrBox) addrBox.hidden = true;
           if (codeEl) codeEl.hidden = true;
-          if (qrEl) qrEl.innerHTML = '';
+          if (qrEl) { qrEl.innerHTML = ''; qrEl.hidden = true; }
           return;
         }
         const res = await native.startWifiTransfer(8123);
-        if (!res?.ok) { urlEl.textContent = res?.error || '—'; return; }
+        if (!res?.ok) { stateEl.textContent = res?.error || t('wifiStopped'); return; }
         running = true;
         btn.textContent = t('wifiStop');
         stateEl.textContent = t('wifiRunning');
-        urlEl.textContent = res.url || '—';
+        const addrBox = host.querySelector('#wifiAddr');
+        if (addrBox) addrBox.hidden = false;
+        urlEl.textContent = res.url || '';
         if (res.code && codeEl) { codeEl.hidden = false; codeEl.textContent = `${t('wifiCode')}: ${res.code}`; }
+        if (qrEl) qrEl.hidden = false;
         drawQr(qrEl, res.url || '');
       });
     },

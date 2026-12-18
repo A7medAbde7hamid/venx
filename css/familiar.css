@@ -1015,3 +1015,12 @@ html[dir="rtl"] .scroller{
   padding-top:calc(6px + env(safe-area-inset-top, 0px));
   padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px));
 }
+
+/* Wi-Fi transfer sheet: address, code and QR only when there is a server */
+.wifi-body{ display:flex; flex-direction:column; gap:12px; }
+.wifi-lead{ margin:0; font-size:14px; color:var(--text-dim); }
+.wifi-addr{ display:flex; flex-direction:column; gap:4px; padding:12px 14px; border-radius:14px; background:color-mix(in srgb, var(--text) 6%, transparent); }
+.wifi-url{ font-size:15px; font-weight:600; letter-spacing:.01em; word-break:break-all; }
+.wifi-code{ font-size:13px; color:var(--text-dim); }
+.wifi-btn{ height:46px; width:100%; }
+.wifi-note{ margin:0; font-size:12.5px; color:var(--muted); line-height:1.5; }

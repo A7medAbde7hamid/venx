@@ -204,6 +204,48 @@ const STR = {
     seekRing: 'حلقة', seekArc: 'قوس', seekWave: 'موجة', seekSegments: 'بلوكات', seekPlayring: 'حلقة التشغيل', seekSide: 'شريط جانبي', seekBar: 'شريط',
   },
   en: {
+    analyseAudio: "Measure the library",
+    analyseBattery: "Stopped for low battery. Charge it and resume.",
+    analyseFinished: (d, f) => (f ? `analysed ${d} and failed ${f}` : `analysed ${d}`),
+    analyseNone: "Every track is already measured",
+    analysePaused: "Paused",
+    analyseProgress: (d, t, pct) => `measured ${d} of ${t} (${pct}%)`,
+    analyseStart: (n) => `measuring ${n} tracks…`,
+    autoPlay: "Start on connect",
+    autoPlayBtLimited: "Without the permission, Bluetooth resume works only while the app is open.",
+    autoPlayBtWhy: "Asks for Bluetooth permission, so resume works with the app closed too.",
+    autoPlayWired: "Wired headphones",
+    backup: "Back up the library",
+    backupDone: "Backup saved",
+    dropHint: "Drop a folder or audio files to add them",
+    dupDone: (n) => `removed ${n} duplicate(s)`,
+    dupNone: "No duplicates found",
+    duplicates: "Duplicate tracks",
+    fallbackPlaying: "Playing the file from your device",
+    loadLrc: "Open an .lrc file",
+    localOnly: "Your library never leaves this device",
+    lyrKeptOld: "Kept the lyrics already saved",
+    lyrNoTimes: "Those lyrics have no timings",
+    lyrStillNone: "Still no lyrics for this track",
+    mergeArtist: "Merge this artist into another",
+    mergeInto: "Merge here",
+    mixNewWeek: "New this week",
+    mixSimilar: "Similar to what you play",
+    newPlaylist: "New playlist",
+    normalise: "Even out the volume",
+    playlists: "Playlists",
+    refreshAdded: (n) => `Added ${n} new track(s)`,
+    refreshLib: "Refresh library",
+    refreshMissing: (n) => `${n} file(s) no longer in place (nothing removed)`,
+    restore: "Restore a backup",
+    restoreConfirm: "Replace the library with this backup?",
+    restoreDone: "Library restored",
+    shareStory: "Share as a story image",
+    wifiImported: (n) => `Added ${n} track(s) from your computer`,
+    wifiNote: "Files land in your library with their tags. Nothing leaves your network.",
+    wifiReceived: (n) => `received ${n} file(s)`,
+    wifiStart: "Start",
+    wifiTitle: "Transfer from a computer",
     coverJobStart: 'Fetch missing covers', coverJobHint: 'Looks up a cover for every track that has none and saves it. Runs in the background.',
     coverJobProgress: (f, total, pct) => `${f} of ${total} (${pct}%)`,
     coverJobPaused: 'Paused', coverJobBattery: 'Stopped for low battery. Charge it and resume.',
@@ -329,7 +371,22 @@ let current = 'ar';
 
 export function lang() { return current; }
 export const __STR = STR;
-export function t(key) { return STR[current]?.[key] ?? STR.en[key] ?? key; }
+// A key that has no entry must never reach the screen as a key. It becomes
+// readable words, which is wrong but harmless, and it is visible enough to fix.
+function humaniseKey(key) {
+  const words = String(key)
+    .replace(/Hint$/, '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : '';
+}
+
+export function t(key) {
+  const v = STR[current]?.[key] ?? STR.en[key];
+  if (v !== undefined) return v;
+  return humaniseKey(key);
+}
 
 export async function initLang() {
   const s = await getSettings();
