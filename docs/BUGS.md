@@ -24,7 +24,11 @@ A one-off pass rewrites a title that is only a number to "Folder · number"
 (`Z8Q · 1`), keeping the original in `titleRaw`. Verified in the browser against
 seeded files; runs on the next launch on a phone.
 
-## P2 — Mixed English and Arabic (open)
+## P2 — Mixed English and Arabic (fixed in code, unverified on a device)
+
+One dictionary now carries every word the app says, Arabic by default, English
+switchable, and the layout follows the language. Verified in the browser.
+
 
 Screens mix both languages with no rule. Settings is the most visible.
 

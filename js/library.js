@@ -786,6 +786,43 @@ export async function searchCovers(query) {
   } catch { return []; }
 }
 
+// Fill covers only where there is nothing. A cover the person set is never
+// touched, and every fetched cover carries its source so it can be undone.
+export async function fillMissingCovers({ limit = 25, onProgress = null } = {}) {
+  const missing = lib.tracks.filter((t) => !t.artId).slice(0, limit);
+  let filled = 0; let missed = 0;
+  for (const t of missing) {
+    try {
+      const artist = t.artist && !/^<unknown>$/i.test(t.artist) ? t.artist : '';
+      const query = [artist, t.album || t.title].filter(Boolean).join(' ').trim();
+      if (!query) { missed++; continue; }
+      const hits = await searchCovers(query);
+      const hit = hits[0];
+      if (!hit?.url) { missed++; continue; }
+      const blob = await coverBlobFromUrl(hit.url);
+      if (!blob) { missed++; continue; }
+      const artId = `art_l${Math.abs(hash(`${t.id}|${hit.url}`))}`;
+      await db.put('art', { id: artId, blob });
+      t.artId = artId;
+      t.artSource = 'lookup';
+      await saveTracks([t]);
+      filled++;
+      bus.emit('library', lib);
+    } catch { missed++; }
+    if (onProgress) onProgress({ filled, missed, done: filled + missed, total: missing.length });
+  }
+  return { filled, missed, remaining: lib.tracks.filter((t) => !t.artId).length };
+}
+
+// Undo: forget every cover that came from a lookup, leave the rest alone.
+export async function clearLookupCovers() {
+  const targets = lib.tracks.filter((t) => t.artSource === 'lookup');
+  for (const t of targets) { t.artId = null; delete t.artSource; }
+  if (targets.length) await saveTracks(targets);
+  bus.emit('library', lib);
+  return targets.length;
+}
+
 export async function coverBlobFromUrl(url) {
   try {
     const r = await fetch(url);

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Covers for tracks that have none, fetched from a public catalog, written only
+  where nothing exists, marked with their source and removable in one action.
+- Call recordings stay out of the library and the mixes, with a switch.
+
 - Device check reports the media session, whether the notification is posted and
   whether sound is live; a self check records the same facts at launch and on
   every return to the app.

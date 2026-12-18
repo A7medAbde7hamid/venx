@@ -488,6 +488,24 @@ async function handleAction(act, el) {
       await render();
       break;
     }
+    case 'fetch-covers': {
+      const missing = lib.tracks.filter((x) => !x.artId).length;
+      if (!missing) { toast(t('tNoMissingCovers')); break; }
+      toast(t('tCoversStart')(missing), 4000);
+      const { fillMissingCovers } = await import('./library.js');
+      const res = await fillMissingCovers({ limit: 40 });
+      await render();
+      toast(t('tCoversDone')(res.filled, res.missed), 4000);
+      import('./diag.js').then((d) => d.log('covers', res)).catch(() => {});
+      break;
+    }
+    case 'clear-covers': {
+      const { clearLookupCovers } = await import('./library.js');
+      const n = await clearLookupCovers();
+      await render();
+      toast(t('tCoversCleared')(n));
+      break;
+    }
     case 'toggle-calls': {
       const s = await getSettings();
       await setSettings({ hideCalls: s.hideCalls === false });

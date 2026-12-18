@@ -579,6 +579,14 @@ export async function renderSettings() {
           <span class="set-row-text"><b>${t('accentArt')}</b><span>${t('accentArtHint')}</span></span>
           <span class="switch ${s.accentFromArt ? 'is-on' : ''}"></span>
         </button>
+        <button class="set-row" data-act="fetch-covers">
+          <svg class="ico"><use href="#i-note"/></svg>
+          <span class="set-row-text"><b>${t('fetchCovers')}</b><span>${t('fetchCoversHint')}</span></span>
+        </button>
+        <button class="set-row" data-act="clear-covers">
+          <svg class="ico"><use href="#i-trash"/></svg>
+          <span class="set-row-text"><b>${t('clearCovers')}</b><span>${t('clearCoversHint')}</span></span>
+        </button>
         <button class="set-row" data-act="toggle-calls">
           <svg class="ico"><use href="#i-phone"/></svg>
           <span class="set-row-text"><b>${t('hideCalls')}</b><span>${t('hideCallsHint')}</span></span>
@@ -629,7 +637,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.20</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.21</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
