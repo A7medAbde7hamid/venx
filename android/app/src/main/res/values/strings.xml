@@ -4,4 +4,6 @@
     <string name="title_activity_main">Venx</string>
     <string name="package_name">com.venx.music</string>
     <string name="custom_url_scheme">com.venx.music</string>
+    <string name="playback_channel_name">Venx playback</string>
+    <string name="playback_channel_desc">Controls for what is playing</string>
 </resources>

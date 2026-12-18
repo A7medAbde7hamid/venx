@@ -218,8 +218,10 @@ public class VenxMediaPlugin extends Plugin {
         ret.put("serviceAlive", MediaPlaybackService.get() != null);
         ret.put("serviceError", MediaPlaybackService.creationError);
         ret.put("lastError", lastError);
-        ret.put("serviceError", MediaPlaybackService.creationError);
-        ret.put("lastError", lastError);
+        // what the media session itself thinks: this is the row that says whether
+        // the phone has a notification to show at all
+        MediaPlaybackService svc = MediaPlaybackService.get();
+        ret.put("session", svc == null ? "no service" : svc.describe());
         try {
             ContentResolver cr = getContext().getContentResolver();
             Cursor c = cr.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,

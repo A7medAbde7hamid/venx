@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.session.DefaultMediaNotificationProvider;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
@@ -43,6 +44,18 @@ public class MediaPlaybackService extends MediaSessionService {
     }
 
     private void buildPlayer() {
+        // The notification is the app's face on the lock screen and in the shade.
+        // It gets an explicit channel, an explicit small icon and an explicit id,
+        // so nothing depends on a default resource that may not exist in this app.
+        DefaultMediaNotificationProvider provider =
+                new DefaultMediaNotificationProvider.Builder(this)
+                        .setChannelId("venx_playback")
+                        .setChannelName(R.string.playback_channel_name)
+                        .setNotificationId(1041)
+                        .build();
+        provider.setSmallIcon(R.drawable.ic_stat_venx);
+        setMediaNotificationProvider(provider);
+
         player = new ExoPlayer.Builder(this).build();
         player.setAudioAttributes(
                 new AudioAttributes.Builder()
@@ -69,6 +82,9 @@ public class MediaPlaybackService extends MediaSessionService {
         return session;
     }
 
+    // Swiping the app out of recents must not stop the music: the service keeps
+    // the session alive while something is playing, and only lets go when it is
+    // paused and the task is gone.
     @Override
     public void onTaskRemoved(@Nullable Intent rootIntent) {
         if (player == null || !player.getPlayWhenReady()) {
@@ -90,4 +106,15 @@ public class MediaPlaybackService extends MediaSessionService {
         instance = null;
         super.onDestroy();
     }
+
+    /** One line the Device check can read: is the session real and is it playing. */
+    public String describe() {
+        if (player == null) return "no player";
+        return "playWhenReady=" + player.getPlayWhenReady()
+                + " state=" + player.getPlaybackState()
+                + " items=" + player.getMediaItemCount()
+                + " index=" + player.getCurrentMediaItemIndex()
+                + " session=" + (session != null);
+    }
+
 }

@@ -75,15 +75,19 @@ export const seekUI = {
     state.kind = kind;
     build();
     document.documentElement.dataset.seek = kind;
+    // the cover shape follows the control: a ring wants a record, not a card
+    const np = document.getElementById('np');
+    if (np) np.dataset.art = kind === 'ring' ? 'circle' : 'square';
   },
   async openChooser() {
     const s = await getSettings();
-    const cur = s.seek || 'ring';
+    // what is on screen right now, not just what is stored: a layout can
+    // override the style, and the highlight must not lie about it
+    const cur = state.kind || s.seek || 'ring';
     openSheet({
       title: 'Seek control',
       body: `<div class="seek-preview">
-          <div class="sp-stage" id="spStage">${previewMarkup(cur, true)}</div>
-          <div class="sp-caption">${SHAPES.find((x) => x[0] === cur)?.[2] || ''}</div>
+          <div class="sp-stage" id="spStage">${phoneMarkup(cur)}</div>
         </div>
         <div class="seek-grid">
           ${SHAPES.map(([k, label]) => `<button class="seek-tile ${cur === k ? 'is-on' : ''}" data-seek-set="${k}">
@@ -97,14 +101,25 @@ export const seekUI = {
           await seekUI.cycle(k);
           host.querySelectorAll('.seek-tile').forEach((t) => t.classList.toggle('is-on', t.dataset.seekSet === k));
           const stage = host.querySelector('#spStage');
-          if (stage) stage.innerHTML = previewMarkup(k, true);
-          const cap = host.querySelector('.sp-caption');
-          if (cap) cap.textContent = SHAPES.find((x) => x[0] === k)?.[2] || '';
+          if (stage) stage.innerHTML = phoneMarkup(k);
         });
       },
     });
   },
 };
+
+// A phone-shaped frame with the chosen control drawn where it actually sits,
+// so the preview explains itself without a sentence under it.
+function phoneMarkup(kind) {
+  const ctl = previewMarkup(kind, true);
+  return `<div class="sp-phone" data-kind="${kind}">
+    <div class="pp-cover"><span class="pp-art"></span>${kind === 'ring' ? `<span class="pp-ctl">${ctl}</span>` : ''}</div>
+    <div class="pp-lines"><i></i><i></i></div>
+    ${kind === 'playring' ? `<div class="pp-play"><span></span><span class="pp-ctl">${ctl}</span></div>` : '<div class="pp-play"><span></span></div>'}
+    ${['ring', 'playring', 'side'].includes(kind) ? '' : `<div class="pp-ctl pp-ctl-bar">${ctl}</div>`}
+    ${kind === 'side' ? `<div class="pp-ctl pp-ctl-side">${ctl}</div>` : ''}
+  </div>`;
+}
 
 function previewMarkup(kind, live) {
   const cls = live ? 'pv is-live' : 'pv';
@@ -140,10 +155,10 @@ function build() {
       svg.setAttribute('class', 'seek-ring');
       svg.setAttribute('viewBox', '0 0 288 288');
       svg.innerHTML = `
-        <circle cx="140" cy="140" r="140" fill="none" stroke="var(--line-strong)" stroke-width="3"/>
-        <circle id="seekRingProgress" cx="140" cy="140" r="140" fill="none" stroke="rgb(var(--a1))" stroke-width="3"
+        <circle cx="140" cy="140" r="140" fill="none" stroke="var(--line-strong)" stroke-width="2.2"/>
+        <circle id="seekRingProgress" cx="140" cy="140" r="140" fill="none" stroke="rgb(var(--a1))" stroke-width="2.2"
           stroke-linecap="round" transform="rotate(-90 140 140)"/>
-        <circle id="seekRingKnob" data-r="140" cx="140" cy="140" r="7" fill="var(--text)"/>`;
+        <circle id="seekRingKnob" data-r="140" cx="140" cy="140" r="5" fill="var(--text)"/>`;
       wrap.appendChild(svg);
       wireRing(svg);
     }
@@ -186,9 +201,10 @@ function build() {
   seekUI.set(t, duration());
 }
 
+// No instruction lines on the player: a ring with a handle, a bar, an arc are
+// self-evident. Anything that needs explaining belongs in Settings.
 function hintHtml() {
-  const text = { ring: 'Drag the ring to scrub', playring: 'Drag the ring around play', side: 'Drag the side bar' }[state.kind];
-  return text ? `<div class="seek-hint">${text}</div>` : '';
+  return '';
 }
 
 function progressFrom(clientX, el) {

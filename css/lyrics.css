@@ -219,3 +219,39 @@
 #np[data-layout="console"] .seek-ring{display:none}
 #np[data-layout="console"] .np-art img{border-radius:14px}
 #np[data-layout="console"] .np-art{border-radius:14px}
+
+/* ---------- seek control: a phone frame with the control where it lives ---------- */
+.sp-stage{ min-height:0; padding:2px 0 10px; }
+.sp-phone{
+  position:relative; width:158px; height:318px; border-radius:22px; overflow:hidden;
+  border:1.5px solid var(--line-strong);
+  background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.012));
+  box-shadow:0 12px 30px rgba(0,0,0,.38), inset 0 0 0 1px rgba(255,255,255,.03);
+  display:flex; flex-direction:column; align-items:center;
+  padding:16px 14px 16px; gap:9px;
+}
+.sp-phone::before{
+  content:""; position:absolute; top:7px; left:50%; transform:translateX(-50%);
+  width:34px; height:4px; border-radius:3px; background:rgba(255,255,255,.14);
+}
+.pp-cover{ position:relative; width:62%; aspect-ratio:1; border-radius:11px; margin-top:8px; background:rgba(255,255,255,.06); }
+.pp-art{ position:absolute; inset:0; border-radius:11px; background:linear-gradient(145deg, rgb(var(--a1) / .55), rgba(255,255,255,.07)); }
+.pp-lines{ width:64%; display:flex; flex-direction:column; gap:5px; }
+.pp-lines i{ height:5px; border-radius:3px; background:rgba(255,255,255,.2); }
+.pp-lines i:last-child{ width:52%; background:rgba(255,255,255,.11); }
+.pp-play{ position:relative; margin-top:auto; width:34px; height:34px; border-radius:50%; background:rgb(var(--a1) / .9); display:grid; place-items:center; }
+.pp-play > span:first-child{ width:9px; height:9px; border-radius:2px; background:#0a0a0e; }
+.pp-ctl{ display:flex; align-items:center; justify-content:center; width:100%; }
+.pp-ctl .pv{ width:100%; height:100%; }
+.sp-phone[data-kind="ring"] .pp-cover .pp-ctl,
+.sp-phone[data-kind="playring"] .pp-play .pp-ctl,
+.sp-phone[data-kind="side"] .pp-ctl-side{ position:absolute; }
+.sp-phone[data-kind="ring"] .pp-cover .pp-ctl{ inset:-9px; }
+.sp-phone[data-kind="playring"] .pp-play .pp-ctl{ inset:-10px; }
+.sp-phone[data-kind="side"] .pp-ctl-side{ top:12px; bottom:12px; right:4px; width:14px; }
+.sp-phone[data-kind="side"] .pv-side{ height:100%; }
+.pp-ctl-bar{ position:relative; width:74%; margin-top:auto; }
+.sp-phone[data-kind="arc"] .pp-ctl-bar{ margin-top:6px; }
+.sp-phone[data-kind="bar"] .pp-ctl-bar,
+.sp-phone[data-kind="wave"] .pp-ctl-bar,
+.sp-phone[data-kind="segments"] .pp-ctl-bar{ margin-top:6px; }
