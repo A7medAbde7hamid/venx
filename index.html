@@ -18,7 +18,7 @@ window.addEventListener('error',e=>{document.documentElement.setAttribute('data-
 window.addEventListener('unhandledrejection',e=>{document.documentElement.setAttribute('data-err','promise: '+((e.reason&&e.reason.stack)||e.reason));});
 </script>
 
-<style>html,body{background:#08080b;margin:0}</style>
+<style>html,body{background:var(--bg,#08080b);margin:0}</style>
 </head>
 <body>
 

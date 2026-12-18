@@ -221,10 +221,11 @@ function wireLinear(host, getEl) {
     const p = progressFrom(x, el);
     seekUI.set(p * (duration()), duration());
   };
-  const down = (e) => { state.drag = true; el.setPointerCapture?.(e.pointerId); move(e); };
+  const down = (e) => { state.drag = true; el.classList?.add('is-dragging'); el.setPointerCapture?.(e.pointerId); move(e); };
   const up = (e) => {
     if (!state.drag) return;
     state.drag = false;
+    el.classList?.remove('is-dragging');
     const x = e.changedTouches ? e.changedTouches[0].clientX : e.clientX;
     seekFraction(progressFrom(x, el));
   };
@@ -248,6 +249,7 @@ function wireVertical(el) {
   const up = (e) => {
     if (!state.drag) return;
     state.drag = false;
+    el.classList?.remove('is-dragging');
     const r = el.getBoundingClientRect();
     const y = (e.changedTouches ? e.changedTouches[0].clientY : e.clientY) - r.top;
     seekFraction(clamp(y / r.height, 0, 1));
