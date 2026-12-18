@@ -15,6 +15,15 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.98
+- Lyric translation into Arabic, on the lyrics screen: one button beside the
+  timing controls, the Arabic under each line, remembered per track so it is
+  read offline afterwards. Google's endpoint first, MyMemory as the fallback
+  with a guessed source language, one line in and one line out.
+- A toast never sits over an open sheet.
+- Counts next to nouns read properly in the singular ("1 track has..."), in the
+  lookup sheet and the library rows.
+
 ## 0.2.97
 - Look up missing info: title, artist, album and year for tracks that are
   missing them, from the same iTunes source the covers use. Only blank fields

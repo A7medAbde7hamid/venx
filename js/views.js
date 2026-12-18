@@ -1002,13 +1002,13 @@ export async function renderSettings() {
     <div class="set-group" id="g-library"><h3>${t('libraryGroup')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-note"/></svg>
-          <span class="set-row-text"><b>${st.tracks.toLocaleString()} tracks</b><span>${st.albums.toLocaleString()} albums · ${fmtTime(st.seconds)} · ${st.art.toLocaleString()} with artwork</span></span></div>
+          <span class="set-row-text"><b>${fmtCount(st.tracks, 'track')}</b><span>${fmtCount(st.albums, 'album')} · ${fmtTime(st.seconds)} · ${st.art.toLocaleString()} with artwork</span></span></div>
         ${lib.sources.map((src) => `<button class="set-row" data-act="forget-source" data-id="${esc(src.id)}">
           <svg class="ico"><use href="#i-folder-plus"/></svg>
           <span class="set-row-text"><b>${esc(src.name)}</b><span>${src.kind === 'native' ? 'Android media library' : src.kind === 'dir' ? 'Connected folder' : 'Picked files'}</span></span>
           <span class="val">Remove</span></button>`).join('')}
         <button class="set-row" data-act="cleanup"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Name untagged folders</b><span>${lib.tracks.filter((t) => !t.album).length.toLocaleString()} tracks have no album name yet</span></span>
+          <span class="set-row-text"><b>Name untagged folders</b><span>${(() => { const n = lib.tracks.filter((x) => !x.album).length; return n === 1 ? '1 track has no album name yet' : `${n.toLocaleString()} tracks have no album name yet`; })()}</span></span>
           <span class="val">Open</span></button>
         <button class="set-row" data-act="import-folder"><svg class="ico"><use href="#i-folder-plus"/></svg>
           <span class="set-row-text"><b>Add a folder</b><span>Point Venx at another folder</span></span></button>
@@ -1049,7 +1049,7 @@ export async function renderSettings() {
     <div class="set-group" id="g-about"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.97</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.98</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1795,7 +1795,7 @@ export function openEditInfo(track) {
           const n = await updateTrackInfo([track.id], patch, { wholeAlbum: all() });
           if (pendingCover) await setCoverFor([track.id], pendingCover, { wholeAlbum: all() });
           closeSheet();
-          toast(n > 1 ? `Updated ${n} tracks` : 'Saved');
+          toast(n === 1 ? 'Saved 1 track' : `Saved ${n} tracks`);
           if (player.current) { renderPlayerBar(); syncButtons(); }
         }
       });
@@ -1891,7 +1891,7 @@ function openFolderNamer(group) {
         const album = body.querySelector('#fnAlbum')?.value.trim() || group.name;
         const artist = body.querySelector('#fnArtist')?.value.trim() || 'Unknown artist';
         const n = await updateTrackInfo(ids, { album, artist, albumArtist: artist }, { wholeAlbum: false });
-        toast(n > 1 ? `Named ${n} tracks` : 'Named 1 track');
+        toast(n === 1 ? 'Named 1 track' : `Named ${n} tracks`);
         if (player.current) { renderPlayerBar(); syncButtons(); }
         openCleanupSheet();
       });

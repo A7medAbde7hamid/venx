@@ -1,7 +1,7 @@
 // Venx — the lyrics page: its own full screen, the line being sung pinned to
 // the middle of it, everything else fading with distance from that line.
 import { player } from './player.js';
-import { ensureLyrics, getCached, linesAt, plainToLines, setOffset } from './lyrics.js';
+import { ensureLyrics, getCached, linesAt, plainToLines, setOffset, put as putLyrics } from './lyrics.js';
 import { $, escapeHtml as esc } from './ui.js';
 
 let record = null;
@@ -47,9 +47,11 @@ export async function openLyricsPage() {
 
   if (lines.length) {
     list.innerHTML = lines.map((l, i) => `<p class="lyr-line" data-i="${i}" dir="auto">${esc(l.text)}</p>`).join('');
+    wireTranslation(lines.map((l) => l.text));
   } else {
     view.classList.add('is-plain');
     list.innerHTML = plain.map((l) => `<p class="lyr-line" dir="auto">${esc(l)}</p>`).join('');
+    wireTranslation(plain);
     fade();
     return;
   }
@@ -60,6 +62,47 @@ export async function openLyricsPage() {
   lastIdx = -1;
   const first = record?.lines?.length ? linesAt(record, 0).index : 0;
   centerOn(Math.max(0, first), false);
+}
+
+
+// Arabic under each line, on demand and remembered for this track. One line in,
+// one line out: if the translation comes back short, the lines stay lined up.
+function wireTranslation(texts) {
+  const row = $('#lyrTools');
+  const btn = $('#lyrTransBtn');
+  if (!row || !btn || !texts.length) return;
+  row.hidden = false;
+  let on = Array.isArray(record?.ar) && record.ar.length === texts.length;
+  const paint = () => {
+    const els = [...document.querySelectorAll('#lyrList .lyr-line')];
+    els.forEach((el, i) => {
+      el.querySelector('.lyr-tr')?.remove();
+      if (on && record?.ar?.[i]) {
+        const span = document.createElement('span');
+        span.className = 'lyr-tr';
+        span.textContent = record.ar[i];
+        el.appendChild(span);
+      }
+    });
+    btn.classList.toggle('is-on', on);
+    btn.textContent = on ? 'عربي ✓' : 'عربي';
+  };
+  btn.onclick = async () => {
+    if (Array.isArray(record?.ar) && record.ar.length === texts.length) { on = !on; paint(); return; }
+    btn.textContent = '…';
+    try {
+      const { translateLines } = await import('./translate.js');
+      const tr = await translateLines(texts, 'ar');
+      record = { ...record, ar: tr };
+      await putLyrics(record);
+      on = true;
+    } catch {
+      btn.textContent = 'عربي';
+      return;
+    }
+    paint();
+  };
+  paint();
 }
 
 function setupOffset(rec) {

@@ -251,6 +251,9 @@ export function openSheet({ title = '', body = '', onMount, onClose } = {}) {
   $('#sheetTitle').textContent = title;
   $('#sheetBody').innerHTML = body;
   host.hidden = false;
+  // a toast from the last action must not sit over the sheet's own words
+  const tst = $('#toast');
+  if (tst) { tst.classList.remove('is-on'); clearTimeout(toastTimer); }
   requestAnimationFrame(() => host.classList.add('is-open'));
   sheetOnClose = onClose || null;
   onMount?.($('#sheetBody'));
