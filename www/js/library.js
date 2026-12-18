@@ -163,6 +163,30 @@ export async function importFiles(fileList, { label = 'Selected files' } = {}) {
   return files.length;
 }
 
+// A direct link to an audio file is another way in. It downloads to a temporary
+// file, checks it is audio, and only then becomes a track: a failed or
+// interrupted download leaves nothing behind in the library.
+export async function addFromUrl(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!/^https?:\/\//i.test(url)) return { ok: false, error: 'link' };
+  let blob;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return { ok: false, error: `http ${res.status}` };
+    const type = res.headers.get('content-type') || '';
+    blob = await res.blob();
+    if (!blob || blob.size < 1024) return { ok: false, error: 'empty' };
+    if (!/audio|octet-stream/i.test(type) && !isAudioName(url)) return { ok: false, error: 'not audio' };
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) };
+  }
+  const name = decodeURIComponent(url.split('?')[0].split('/').pop() || 'download.mp3');
+  const safe = isAudioName(name) ? name : `${name.replace(/\.[^.]+$/, '')}.mp3`;
+  const file = new File([blob], safe, { type: blob.type || 'audio/mpeg' });
+  const added = await importFiles([file], { label: 'Link' });
+  return { ok: added > 0, added };
+}
+
 // ---------- shared ingest ----------
 async function ingestEntries(entries, { source, kind }) {
   const total = entries.length;

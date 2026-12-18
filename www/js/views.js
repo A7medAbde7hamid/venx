@@ -379,6 +379,14 @@ export function renderCatalog() {
         <button class="btn btn-ghost" id="catGo">${esc(t('catalogSearch'))}</button>
       </div>
       <div id="catResults" class="cat-results"><div class="empty"><p>${esc(t('catalogEmpty'))}</p></div></div>
+      <div class="link-add">
+        <b>${esc(t('addFromLink'))}</b>
+        <span>${esc(t('addFromLinkHint'))}</span>
+        <div class="cat-search">
+          <input id="linkInput" type="url" placeholder="${esc(t('linkPlaceholder'))}" autocomplete="off">
+          <button class="btn btn-ghost" id="linkGo">${esc(t('linkAdd'))}</button>
+        </div>
+      </div>
     </div>`;
 }
 
@@ -673,7 +681,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.22</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.23</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
