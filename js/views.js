@@ -296,8 +296,8 @@ export async function renderLibrary() {
       return `<button class="folder-tile" data-folder-key="${esc(f.key)}" style="--i:${Math.min(i, 10)}">
         ${art}
         <span class="folder-tile-text">
-          <b dir="auto">${esc(f.name === '(root)' ? t('rootFolder') : f.name)}</b>
-          <span dir="auto">${f.parent ? `${esc(f.parent)} · ` : ''}${fmtCount(f.tracks.length, 'track')}</span>
+          <b><bdi dir="auto">${esc(f.name === '(root)' ? t('rootFolder') : f.name)}</bdi></b>
+          <span><bdi dir="auto">${f.parent ? `${esc(f.parent)} · ` : ''}${fmtCount(f.tracks.length, 'track')}</bdi></span>
         </span>
       </button>`;
     };
@@ -770,7 +770,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.46</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.47</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
