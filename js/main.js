@@ -5,7 +5,7 @@ import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFracti
 import { $, $$, bus, toast, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
 import * as V from './views.js';
 import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-ui.js';
-import { openLyricsPage, closeLyricsPage, lyricsTick as pageTick } from './lyrics-page.js';
+import { openLyricsPage, closeLyricsPage, lyricsPageOpen, lyricsTick as pageTick } from './lyrics-page.js';
 import { seekUI } from './seek.js';
 import { native } from './native.js';
 import { t, initLang, setLang, applyStatic, lang } from './i18n.js';
@@ -78,6 +78,26 @@ function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
   const [name = 'library', ...rest] = raw.split('/');
   return { name: name || 'library', param: rest.map(decodeURIComponent).join('/') };
+}
+
+// Where back goes from a screen that is not the home. A screen that is not
+// listed falls back to the library, so a new screen is never a dead end.
+function routeParent(route) {
+  const tabs = ['folders', 'artists', 'albums', 'genres', 'songs'];
+  if (route.name === 'library') {
+    // a library tab is one step below the library itself
+    return route.param && tabs.includes(route.param) ? '#/library' : null;
+  }
+  if (route.name === 'recent' || route.name === 'favourites') return '#/library';
+  switch (route.name) {
+    case 'folder': return '#/library/folders';
+    case 'artist': return '#/library/artists';
+    case 'album': return '#/library/albums';
+    case 'genre': return '#/library/genres';
+    case 'playlist': return '#/library/playlists';
+    case 'catalog': return '#/search';
+    default: return '#/library';
+  }
 }
 
 const TOPBAR = {
@@ -561,17 +581,9 @@ async function handleAction(act, el) {
     }
     case 'set-lang': {
       await setLang(el.dataset.lang);
-      // an error that kills a screen must leave a trace the app can show, because a
-  // silent failure is indistinguishable from "the button does nothing"
-  window.addEventListener('error', (e) => {
-    import('./diag.js').then((d) => d.log('error', { message: String(e.message || '').slice(0, 200), where: String(e.filename || '').slice(-40) })).catch(() => {});
-  });
-  window.addEventListener('unhandledrejection', (e) => {
-    const m = e.reason && (e.reason.message || e.reason);
-    import('./diag.js').then((d) => d.log('error', { message: String(m || '').slice(0, 200), where: 'promise' })).catch(() => {});
-  });
 
-  applyStatic();
+
+      applyStatic();
       await render();
       break;
     }
@@ -999,6 +1011,32 @@ async function boot() {
   } catch { /* a missing device event is not a reason to fail startup */ }
   await openDB();
   await initLang();
+  // an error that kills a screen must leave a trace the app can show, because a
+  // silent failure is indistinguishable from "the button does nothing"
+  window.addEventListener('error', (e) => {
+    import('./diag.js').then((d) => d.log('error', { message: String(e.message || '').slice(0, 200), where: String(e.filename || '').slice(-40) })).catch(() => {});
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const m = e.reason && (e.reason.message || e.reason);
+    import('./diag.js').then((d) => d.log('error', { message: String(m || '').slice(0, 200), where: 'promise' })).catch(() => {});
+  });
+  // One back handler, claimed in order: an open sheet, the lyrics screen, the
+  // player, then the route's parent. Returning false lets the platform close the
+  // app, which only happens at the true root.
+  window.__venxBack = () => {
+    try {
+      if (typeof isSheetOpen === 'function' && isSheetOpen()) { closeSheet(); return true; }
+      if (typeof lyricsPageOpen === 'function' && lyricsPageOpen()) { closeLyricsPage(); return true; }
+      const np = document.getElementById('np');
+      if (np && np.getAttribute('aria-hidden') !== 'true') { closeNP(); return true; }
+      const route = parseHash();
+      const parent = routeParent(route);
+      if (parent) { location.hash = parent; return true; }
+      if (window.history.length > 1 && !/^#\/library/.test(location.hash || '')) { window.history.back(); return true; }
+      return false;
+    } catch { return false; }
+  };
+
   applyStatic();
   await applyTheme();
   await loadLibrary();

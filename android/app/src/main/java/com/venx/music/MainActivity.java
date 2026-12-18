@@ -26,6 +26,30 @@ public class MainActivity extends BridgeActivity {
         capture(intent);
     }
 
+    // Back is the app's own to decide. The web layer answers whether it used the
+    // press; only when nothing claimed it does the app close, which means a
+    // screen added later gets the right behaviour by claiming it rather than by
+    // remembering to add a listener.
+    private boolean backAnswered = false;
+
+    @Override
+    public void onBackPressed() {
+        try {
+            if (bridge != null && bridge.getWebView() != null) {
+                bridge.getWebView().evaluateJavascript(
+                        "(function(){try{return !!(window.__venxBack && window.__venxBack());}catch(e){return false;}})()",
+                        value -> {
+                            if (!"true".equals(value)) {
+                                backAnswered = false;
+                                MainActivity.super.onBackPressed();
+                            }
+                        });
+                return;
+            }
+        } catch (Throwable ignored) { /* fall through to the platform */ }
+        super.onBackPressed();
+    }
+
     private void capture(Intent intent) {
         if (intent == null) return;
         String action = intent.getAction();
