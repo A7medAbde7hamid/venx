@@ -53,6 +53,14 @@ export function stopPreview() {
 
 export function previewing() { return playingId; }
 
+// The preview is a 30-second clip; it should never outlive the screen or fight
+// the library for the speaker.
+export function previewSecondsLeft() {
+  if (!el || !playingId) return 0;
+  const dur = isFinite(el.duration) && el.duration > 0 ? el.duration : 30;
+  return Math.max(0, Math.round(dur - el.currentTime));
+}
+
 export async function playPreview(item) {
   stopPreview();
   if (!item?.preview) return { ok: false, error: 'no preview' };

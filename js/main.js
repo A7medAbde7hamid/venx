@@ -99,6 +99,8 @@ const ACTION_ICONS = { sort: 'i-sort', import: 'i-folder-plus', select: 'i-check
 async function render(opts = {}) {
   const keepY = opts.keepScroll ? window.scrollY : 0;
   const route = parseHash();
+  // a preview belongs to the catalog screen and nowhere else
+  if (route.name !== 'catalog') import('./catalog.js').then((c) => c.stopPreview()).catch(() => {});
   state.route = route;
   const cfg = TOPBAR[route.name] || TOPBAR.library;
   $('#viewKicker').textContent = cfg.kicker;
@@ -884,6 +886,8 @@ function wirePlayer() {
     if (icon) icon.setAttribute('href', v === 0 ? '#i-volume-off' : '#i-volume');
   });
   bus.on('rate', () => V.syncButtons());
+  // a preview never competes with the library, and never survives the screen
+  bus.on('player', () => { import('./catalog.js').then((c) => c.stopPreview()).catch(() => {}); });
   bus.on('coverjob', () => { try { const el = document.getElementById('coverProgress'); if (el) el.textContent = V.coverLineFor(); } catch { /* settings not open */ } });
   bus.on('sleep', () => { V.syncButtons(); try { V.updateSleepChip(); } catch { /* no bar yet */ } });
   // Playing a track updates the recency lists, which changes the height of
