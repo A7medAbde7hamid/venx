@@ -4,7 +4,7 @@ import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks
 import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, toastAction, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
-import { t, tf } from './i18n.js';
+import { t, tf, t as tr } from './i18n.js';
 import { lib as libState } from './library.js';
 // a native bridge that is missing or unhappy must never take a screen with it
 const canNative = () => { try { return native.available(); } catch { return false; } };
@@ -88,6 +88,7 @@ function trackRow(t, i, { showArt = true, sub = null } = {}) {
       ${viewState.selectMode
         ? `<i class="pick ${viewState.selected.has(t.id) ? 'is-on' : ''}"></i>`
         : `<span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
+           <button class="track-add" data-act="queue-add" data-id="${esc(t.id)}" aria-label="${tr('addToQueue')}"><svg class="ico"><use href="#i-plus"/></svg></button>
            <button class="track-more" data-act="track-menu" data-id="${esc(t.id)}" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>`}
     </span>
   </div>`;
@@ -447,6 +448,7 @@ function renderListPage(title, list, { empty, kicker } = {}) {
   view.innerHTML = `
     <div class="lib-stats" style="margin-top:6px">${esc(kicker || '')} <span style="opacity:.4">·</span> ${fmtCount(list.length, 'track')} <span style="opacity:.4">·</span> ${fmtTime(list.reduce((n, t) => n + (t.duration || 0), 0))}</div>
     <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button>
       <button class="btn btn-ghost" style="height:44px;padding:0 18px;flex:none" data-act="shuffle-list"><svg class="ico"><use href="#i-shuffle"/></svg>Shuffle</button></div>
     <div class="tracks" id="trackList"></div>`;
   const mount = $('#trackList');
@@ -627,6 +629,7 @@ export function renderAlbum(key) {
       <div class="hero-meta">${esc(a.artist)}<span style="opacity:.4">·</span>${a.year ? `${esc(a.year)}<span style="opacity:.4">·</span>` : ''}${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(a.duration)}</div>
       <div class="hero-actions">
         <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button>
         <button class="iconbtn" data-act="shuffle-list" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
         <button class="iconbtn" data-act="album-menu" aria-label="More"><svg class="ico"><use href="#i-more"/></svg></button>
       </div>
@@ -680,6 +683,7 @@ export function renderArtist(key) {
       <div class="hero-meta">${fmtCount(a.tracks.length, 'track')}<span style="opacity:.4">·</span>${fmtCount(albs.length, 'album')}</div>
       <div class="hero-actions">
         <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button>
         <button class="iconbtn" data-act="shuffle-list" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
         <button class="iconbtn" data-act="merge-artist" data-name="${esc(a.artist)}" aria-label="${esc(t('mergeArtist'))}"><svg class="ico"><use href="#i-plus"/></svg></button>
       </div>
@@ -702,7 +706,8 @@ export function renderGenre(key) {
   viewState.list = list;
   viewState.context = key;
   view.innerHTML = `<div class="lib-stats" style="margin-top:6px">${esc(key)} · ${fmtCount(list.length, 'track')}</div>
-    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button></div>
+    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button></div>
     <div class="tracks" id="trackList"></div>`;
   const mount = $('#trackList');
   if (viewState.vlist) viewState.vlist.destroy();
@@ -718,7 +723,8 @@ export function renderFolder(key) {
   viewState.list = list;
   viewState.context = f.folder;
   view.innerHTML = `<div class="lib-stats" style="margin-top:6px">${esc(f.folder)} <span style="opacity:.4">·</span> ${fmtCount(list.length, 'track')}</div>
-    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button></div>
+    <div class="hero-actions"><button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button></div>
     <div class="tracks" id="trackList"></div>`;
   const mount = $('#trackList');
   if (viewState.vlist) viewState.vlist.destroy();
@@ -739,6 +745,7 @@ export async function renderPlaylist(id) {
       <div class="hero-meta">${fmtCount(list.length, 'track')}<span style="opacity:.4">·</span>${fmtTime(list.reduce((n, t) => n + (t.duration || 0), 0))}</div>
       <div class="hero-actions">
         <button class="btn btn-primary" style="height:44px;padding:0 22px;flex:none" data-act="play-list"><svg class="ico"><use href="#i-play"/></svg>Play</button>
+        <button class="btn btn-ghost" style="height:44px;padding:0 16px;flex:none" data-act="queue-list"><svg class="ico"><use href="#i-queue"/></svg>${t('addToQueue')}</button>
         <button class="iconbtn" data-act="playlist-menu" data-id="${esc(p.id)}" aria-label="More"><svg class="ico"><use href="#i-more"/></svg></button>
       </div></div></div>
     <div class="tracks" id="trackList"></div>`;
@@ -983,7 +990,7 @@ export async function renderSettings() {
     <div class="set-group" id="g-about"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.90</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.91</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>

@@ -591,3 +591,6 @@ Object.assign(STR.ar, {
 
 Object.assign(STR.en, { playbackGroup: 'Playback', deviceGroup: 'This device' });
 Object.assign(STR.ar, { playbackGroup: 'التشغيل', deviceGroup: 'التليفون' });
+
+Object.assign(STR.en, { tAddedOneToQueue: 'Added to the queue' });
+Object.assign(STR.ar, { tAddedOneToQueue: 'اتضافت للطابور' });

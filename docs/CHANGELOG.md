@@ -15,6 +15,14 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.91
+- The A-Z rail is legible: its own translucent ground, larger and heavier
+  letters, so it reads over artwork instead of being a grey smudge at the edge.
+- One tap into the queue: a Queue button next to Play on album, artist, folder,
+  genre and playlist screens, and a plus on every track row. The row's plus
+  adds one track and its toast offers the playlist, so neither needs a menu.
+- A control inside a track row no longer counts as a tap on the song.
+
 ## 0.2.90
 - The A-Z rail now appears on every alphabetically sorted list: tracks, albums
   and artists, and folders once there are enough of them. One shared function,

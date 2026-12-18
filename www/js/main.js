@@ -471,8 +471,9 @@ function wire() {
       return;
     }
     if (trackEl) {
-      const menuBtn = e.target.closest('[data-act="track-menu"]');
-      if (menuBtn) { await handleAction('track-menu', menuBtn); return; }
+      // a control inside the row is that control's click, not a tap on the song
+      const innerAct = e.target.closest('[data-act]');
+      if (innerAct) { await handleAction(innerAct.dataset.act, innerAct); return; }
       const id = trackEl.dataset.trackId;
       const track = lib.byId.get(id);
       if (!track) return;
@@ -910,6 +911,24 @@ async function handleAction(act, el) {
           await clearLibrary(); closeSheet(); await render(); toast(t('tLibraryCleared'));
         }),
       });
+      break;
+    }
+    case 'queue-list': {
+      const list = V.viewState.list || [];
+      if (!list.length) break;
+      const { addToQueue } = await import('./player.js');
+      const n = await addToQueue(list);
+      toastAction(tf('tAddedToQueue', { n }), t('sheetAddPlaylist'), () => V.openAddToPlaylist(list.map((x) => x.id)));
+      break;
+    }
+    case 'queue-add': {
+      const id = el.dataset.id;
+      const { lib } = await import('./library.js');
+      const track = lib.byId.get(id);
+      if (!track) break;
+      const { addToQueue } = await import('./player.js');
+      await addToQueue([track]);
+      toastAction(t('tAddedOneToQueue'), t('sheetAddPlaylist'), () => V.openAddToPlaylist([id]));
       break;
     }
     case 'new-playlist': {

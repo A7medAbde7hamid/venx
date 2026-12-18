@@ -344,16 +344,21 @@ body[data-scrolled="true"] .topbar{ background:var(--bg); }
 
 /* ---------- letter rail ---------- */
 .az-rail{
-  position:fixed; right:2px;
+  position:fixed; right:4px;
   top:calc(50% - 40px); transform:translateY(-50%);
   z-index:20; display:flex; flex-direction:column; gap:0;
-  padding:5px 2px; border-radius:12px;
+  padding:6px 3px; border-radius:12px;
   max-height:58vh;
+  /* it sits over artwork, so it needs its own ground and enough weight to read
+     at a glance rather than being a grey smudge at the edge */
+  background:color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  box-shadow:0 6px 18px -10px rgba(0,0,0,.8);
 }
 body:has(.az-rail) .track-end{ margin-right:16px; }
 .az-rail button{
-  width:20px; height:clamp(13px,1.7vh,17px); font-size:clamp(8.5px,1.1vh,10px); font-weight:600; line-height:16px;
-  color:var(--muted); text-align:center; border-radius:5px;
+  width:22px; height:clamp(14px,1.8vh,18px); font-size:clamp(9.5px,1.2vh,11px); font-weight:700; line-height:17px;
+  color:var(--fg); opacity:.72; text-align:center; border-radius:5px;
 }
 .az-rail button.is-on{ color:var(--accent); }
 .az-rail:active{ background:var(--glass); }
@@ -1125,3 +1130,11 @@ html[dir="rtl"] .scroller{
   background:var(--bg-2); color:var(--fg); border:1px solid var(--line); white-space:nowrap;
 }
 .set-chip:active{ border-color:var(--accent); color:var(--accent); }
+
+/* a plus on each row: one tap into the queue, without opening anything */
+.track-add{
+  width:30px; height:30px; display:grid; place-items:center; border:none; background:none;
+  color:var(--muted); border-radius:50%;
+}
+.track-add .ico{ width:16px; height:16px; }
+.track-add:active{ color:var(--accent); background:var(--hover); }
