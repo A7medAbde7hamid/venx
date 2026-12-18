@@ -59,6 +59,11 @@ const STR = {
     linkPlaceholder: 'https://…', linkAdd: 'نزّل', tLinkBad: 'اللينك مش ملف صوت', tLinkFail: (e) => `التنزيل فشل: ${e}`,
     tLinkDone: (n) => `اتضاف ${n} من اللينك`,
     rootFolder: 'من غير مجلد',
+    selectMode: 'اختيار متعدد', selectHint: 'اختار الأغاني اللي عايز تعدّلها',
+    selectedCount: (n) => `${n} مختارة`, editSelected: 'عدّل البيانات', cancelSelect: 'إلغاء',
+    bulkArtist: 'الفنان', bulkAlbum: 'الألبوم', bulkApply: 'طبّق على المختارة',
+    bulkDone: (n) => `اتعدّل ${n} أغنية`, selectAll: 'اختار الكل',
+
     archiveTitle: 'من الأرشيف', archiveHint: 'مجموعات مجانية مسموح تنزيلها.',
     archiveDownload: 'نزّل', archiveNone: 'مفيش ملف صوت في الحتة دي',
     catalogTitle: 'دوّر في الكتالوج', catalogHint: 'نتايج من كتالوج عام.',
@@ -204,6 +209,11 @@ const STR = {
     linkPlaceholder: 'https://…', linkAdd: 'Download', tLinkBad: 'That link is not an audio file', tLinkFail: (e) => `Download failed: ${e}`,
     tLinkDone: (n) => `Added ${n} from the link`,
     rootFolder: 'No folder',
+    selectMode: 'Select tracks', selectHint: 'Pick the tracks you want to change',
+    selectedCount: (n) => `${n} selected`, editSelected: 'Edit details', cancelSelect: 'Cancel',
+    bulkArtist: 'Artist', bulkAlbum: 'Album', bulkApply: 'Apply to selected',
+    bulkDone: (n) => `Updated ${n} tracks`, selectAll: 'Select all',
+
     archiveTitle: 'From the archive', archiveHint: 'Free collections you are allowed to download.',
     archiveDownload: 'Download', archiveNone: 'No audio file in that item',
     catalogTitle: 'Search the catalog', catalogHint: 'Results from a public catalog.',

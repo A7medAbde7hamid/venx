@@ -81,7 +81,7 @@ function parseHash() {
 }
 
 const TOPBAR = {
-  library: { kicker: 'Your library', title: 'Library', actions: ['import'] },
+  library: { kicker: 'Your library', title: 'Library', actions: ['select', 'import'] },
   recent: { kicker: 'History', title: 'Recently played', actions: ['import'] },
   favourites: { kicker: 'Your picks', title: 'Favourites', actions: ['import'] },
   search: { kicker: 'Find', title: 'Search', actions: [] },
@@ -94,7 +94,7 @@ const TOPBAR = {
   playlist: { kicker: 'Playlist', title: '', actions: [] },
 };
 
-const ACTION_ICONS = { sort: 'i-sort', import: 'i-folder-plus' };
+const ACTION_ICONS = { sort: 'i-sort', import: 'i-folder-plus', select: 'i-check' };
 
 async function render(opts = {}) {
   const keepY = opts.keepScroll ? window.scrollY : 0;
@@ -106,7 +106,7 @@ async function render(opts = {}) {
 
   // topbar actions
   $('#topbarActions').innerHTML = cfg.actions.map((a) =>
-    `<button class="iconbtn" data-act="${a === 'sort' ? 'sort-sheet' : 'import-menu'}" aria-label="${a}"><svg class="ico"><use href="#${ACTION_ICONS[a]}"/></svg></button>`).join('');
+    `<button class="iconbtn" data-act="${a === 'sort' ? 'sort-sheet' : a === 'select' ? 'toggle-select' : 'import-menu'}" aria-label="${a}"><svg class="ico"><use href="#${ACTION_ICONS[a]}"/></svg></button>`).join('');
 
   // sidebar / tabs active state
   $$('.navitem,.tab').forEach((b) => b.classList.toggle('is-on', b.dataset.nav === route.name));
@@ -308,6 +308,15 @@ function wire() {
     }
 
     const trackEl = e.target.closest('[data-track-id]');
+    if (trackEl && V.viewState.selectMode) {
+      const id = trackEl.dataset.trackId;
+      const sel = V.viewState.selected;
+      if (sel.has(id)) sel.delete(id); else sel.add(id);
+      V.renderSelectBar();
+      const row = trackEl;
+      row.querySelector('.pick')?.classList.toggle('is-on', sel.has(id));
+      return;
+    }
     if (trackEl) {
       const menuBtn = e.target.closest('[data-act="track-menu"]');
       if (menuBtn) { await handleAction('track-menu', menuBtn); return; }
@@ -325,6 +334,15 @@ function wire() {
 
     const act = e.target.closest('[data-act]');
     if (act) { await handleAction(act.dataset.act, act); return; }
+
+    const selAct = e.target.closest('[data-select-act]');
+    if (selAct) {
+      const what = selAct.dataset.selectAct;
+      if (what === 'cancel') { V.viewState.selectMode = false; V.viewState.selected.clear(); V.renderSelectBar(); await render({ keepScroll: true }); }
+      else if (what === 'all') { V.viewState.selected = new Set(V.viewState.list.map((x) => x.id)); V.renderSelectBar(); await render({ keepScroll: true }); }
+      else if (what === 'edit') { V.openBulkEditSheet(); }
+      return;
+    }
 
     // catalog search and preview
     const catPlay = e.target.closest('[data-cat-play]');
@@ -518,6 +536,13 @@ async function handleAction(act, el) {
       await applyTheme();
       if (!s.accentFromArt) accentForTrack(player.current);
       V.renderSettings();
+      break;
+    }
+    case 'toggle-select': {
+      V.viewState.selectMode = !V.viewState.selectMode;
+      V.viewState.selected.clear();
+      await render({ keepScroll: true });
+      V.renderSelectBar();
       break;
     }
     case 'set-lang': {

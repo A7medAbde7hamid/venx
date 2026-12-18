@@ -2,7 +2,7 @@
 // delegated in main.js so a re-render never leaves stale listeners behind.
 import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl } from './library.js';
 import { player, setQueue, position, duration, setVolume } from './player.js';
-import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt } from './ui.js';
+import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
 import { t } from './i18n.js';
 import { searchCatalog, searchArchive, archiveFileUrl, playPreview, stopPreview, previewing } from './catalog.js';
@@ -10,6 +10,8 @@ import { seekUI } from './seek.js';
 import { native } from './native.js';
 
 export const viewState = {
+  selectMode: false,
+  selected: new Set(),
   route: { name: 'library' },
   list: [],          // the list currently shown, used as the play queue
   context: 'Library',
@@ -57,8 +59,10 @@ function trackRow(t, i, { showArt = true, sub = null } = {}) {
       <span class="track-sub">${subHtml}</span>
     </span>
     <span class="track-end">
-      <span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
-      <button class="track-more" data-act="track-menu" data-id="${esc(t.id)}" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>
+      ${viewState.selectMode
+        ? `<i class="pick ${viewState.selected.has(t.id) ? 'is-on' : ''}"></i>`
+        : `<span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
+           <button class="track-more" data-act="track-menu" data-id="${esc(t.id)}" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>`}
     </span>
   </div>`;
 }
@@ -263,7 +267,7 @@ export async function renderLibrary() {
       return `<span class="track-art folder-mosaic n${covers.length}">${covers.map((a, i) => `<i data-art="${esc(a)}" style="--ph-h:${(phFor(f.key + i) % 360)}"></i>`).join('')}</span>`;
     };
     view.innerHTML = `${head}<div class="tracks stagger">${list.map((f, i) => `<div class="track" data-folder-key="${esc(f.key)}" role="button" tabindex="0" style="--i:${Math.min(i, 10)}">
-      <span class="idx"></span>
+      <span class="idx">${viewState.selectMode ? `<i class="pick ${viewState.selected.has(t.id) ? 'is-on' : ''}"></i>` : ''}</span>
       ${artCell(f)}
       <span class="track-meta"><span class="track-name" dir="auto">${esc(f.name === '(root)' ? t('rootFolder') : f.name)}</span>
         <span class="track-sub" dir="auto">${f.parent ? `${esc(f.parent)} · ` : ''}${fmtCount(f.tracks.length, 'track')}</span></span>
@@ -705,7 +709,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.30</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.31</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1326,6 +1330,56 @@ export async function openEqualizerSheet() {
         });
       });
       paint();
+    },
+  });
+}
+
+
+// ---------- multi select ----------
+export function renderSelectBar() {
+  let bar = document.getElementById('selectBar');
+  if (!viewState.selectMode) { document.body.classList.remove('select-on'); bar?.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'selectBar';
+    bar.className = 'select-bar';
+    document.body.appendChild(bar);
+  }
+  document.body.classList.toggle('select-on', viewState.selectMode);
+  const n = viewState.selected.size;
+  bar.innerHTML = `
+    <span class="sel-count">${t('selectedCount')(n)}</span>
+    <button class="btn btn-ghost" data-select-act="all">${t('selectAll')}</button>
+    <button class="btn btn-primary" data-select-act="edit" ${n ? '' : 'disabled'}>${t('editSelected')}</button>
+    <button class="btn btn-ghost" data-select-act="cancel">${t('cancelSelect')}</button>`;
+}
+
+export async function openBulkEditSheet() {
+  const ids = [...viewState.selected];
+  if (!ids.length) return;
+  const { openSheet, closeSheet } = await import('./ui.js');
+  openSheet({
+    title: t('editSelected'),
+    body: `<div class="bulk-edit">
+      <label>${t('bulkArtist')}<input id="bulkArtist" type="text" dir="auto" placeholder=""></label>
+      <label>${t('bulkAlbum')}<input id="bulkAlbum" type="text" dir="auto" placeholder=""></label>
+      <button class="btn btn-primary" id="bulkApply">${t('bulkApply')} (${ids.length})</button>
+    </div>`,
+    onMount: (host) => {
+      host.querySelector('#bulkApply')?.addEventListener('click', async () => {
+        const artist = host.querySelector('#bulkArtist').value.trim();
+        const album = host.querySelector('#bulkAlbum').value.trim();
+        const patch = {};
+        if (artist) patch.artist = artist;
+        if (album) patch.album = album;
+        if (!Object.keys(patch).length) return;
+        const { updateTrackInfo } = await import('./library.js');
+        const n = await updateTrackInfo(ids, patch);
+        closeSheet();
+        viewState.selected.clear();
+        toast(t('bulkDone')(n));
+        bus.emit('library', null);
+      });
     },
   });
 }
