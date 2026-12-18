@@ -560,6 +560,45 @@ public class VenxMediaPlugin extends Plugin {
         }).start();
     }
 
+    // Reads the same file back. Without this the Device check row could only
+    // ever say "no crash recorded", because writing and reading are separate
+    // plugin methods and only the writer existed.
+    @PluginMethod
+    public void getCrashLog(PluginCall call) {
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            try {
+                java.io.File f = new java.io.File(getContext().getFilesDir(), VenxApp.CRASH_FILE);
+                if (!f.exists()) { ret.put("log", ""); call.resolve(ret); return; }
+                java.io.FileInputStream in = new java.io.FileInputStream(f);
+                byte[] buf = new byte[(int) Math.min(f.length(), 40000L)];
+                int n = in.read(buf);
+                in.close();
+                String s = new String(buf, 0, Math.max(n, 0), "UTF-8");
+                if (s.length() > 12000) s = s.substring(s.length() - 12000);
+                ret.put("log", s);
+            } catch (Throwable t) {
+                ret.put("log", "");
+                ret.put("error", String.valueOf(t.getMessage()));
+            }
+            call.resolve(ret);
+        }).start();
+    }
+
+    @PluginMethod
+    public void clearCrashLog(PluginCall call) {
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            try {
+                java.io.File f = new java.io.File(getContext().getFilesDir(), VenxApp.CRASH_FILE);
+                ret.put("ok", !f.exists() || f.delete());
+            } catch (Throwable t) {
+                ret.put("ok", false);
+            }
+            call.resolve(ret);
+        }).start();
+    }
+
     // ---------------- equaliser ----------------
     // An Android audio effect bound to the player's session. Everything here is
     // optional: a phone that refuses the effect still plays, it just sounds flat.
