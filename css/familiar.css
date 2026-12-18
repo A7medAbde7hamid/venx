@@ -817,3 +817,37 @@ html[dir="rtl"] .scroller{
 /* a peeking card keeps its picture and loses its words */
 .scroller > .card.is-peek .card-title,
 .scroller > .card.is-peek .card-sub{ visibility:hidden; }
+
+/* ---------- folders as a grid of pictures, the way a phone shows albums ---------- */
+.folder-grid{
+  display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:12px 0 8px;
+}
+.folder-tile{
+  position:relative; aspect-ratio:1/1; border-radius:16px; overflow:hidden;
+  background:var(--bg-2); padding:0; text-align:start; display:block;
+}
+.folder-tile-art{ position:absolute; inset:0; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:1px; }
+.folder-tile-art i{
+  background-image:linear-gradient(150deg, hsl(var(--ph-h, 30) 28% 24%), hsl(var(--ph-h, 30) 24% 14%));
+  background-size:cover; background-position:center; background-repeat:no-repeat; display:block;
+}
+.folder-tile-art.n1{ grid-template-columns:1fr; grid-template-rows:1fr; }
+.folder-tile-art.n2{ grid-template-rows:1fr; }
+.folder-tile-art.n3 i:first-child{ grid-row:span 2; }
+.folder-tile-art.empty{
+  display:grid; place-items:center; color:rgba(255,255,255,.55);
+  background:linear-gradient(150deg, hsl(calc(var(--ph-h, 30) + 8) 18% 24%), hsl(var(--ph-h, 30) 14% 13%));
+}
+.folder-tile-art.empty .ico{ width:40px; height:40px; opacity:.7; }
+.folder-tile{ box-shadow:inset 0 0 0 1px rgba(255,255,255,.05); }
+.folder-tile::after{
+  content:''; position:absolute; inset:auto 0 0 0; height:62%;
+  background:linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,.35) 55%, transparent);
+  pointer-events:none;
+}
+.folder-tile-text{
+  position:absolute; inset:auto 0 0 0; z-index:2; display:flex; flex-direction:column; gap:1px;
+  padding:10px 12px 11px;
+}
+.folder-tile-text b{ color:#fff; font-size:14px; font-weight:600; line-height:1.25; text-shadow:0 1px 6px rgba(0,0,0,.5); }
+.folder-tile-text span{ color:rgba(255,255,255,.72); font-size:11.5px; }
