@@ -288,20 +288,20 @@ export async function renderLibrary() {
   }
   if (s.view === 'folders') {
     const list = folders();
-    const tile = (f, i) => {
+    // The same card the artists grid uses: square picture, then the name and the
+    // count underneath. A folder is a thing with a picture, not a row.
+    const folderCard = (f, i) => {
       const covers = (f.covers || []).slice(0, 4);
       const art = covers.length
-        ? `<span class="folder-tile-art n${covers.length}">${covers.map((a, k) => `<i data-art="${esc(a)}" style="--ph-h:${(phFor(f.key + k) % 360)}"></i>`).join('')}</span>`
-        : `<span class="folder-tile-art empty" style="--ph-h:${(phFor(f.key) % 360)}"><svg class="ico"><use href="#i-library"/></svg></span>`;
-      return `<button class="folder-tile" data-folder-key="${esc(f.key)}" style="--i:${Math.min(i, 10)}">
+        ? `<span class="card-art folder-mosaic n${covers.length}">${covers.map((a, k) => `<i data-art="${esc(a)}" style="--ph-h:${(phFor(f.key + k) % 360)}"></i>`).join('')}</span>`
+        : `<span class="card-art folder-glyph" style="--ph-h:${(phFor(f.key) % 360)}"><svg class="ico"><use href="#i-library"/></svg></span>`;
+      return `<div style="--i:${Math.min(i, 10)}"><button class="card folder-card" data-folder-key="${esc(f.key)}">
         ${art}
-        <span class="folder-tile-text">
-          <b><bdi dir="auto">${esc(f.name === '(root)' ? t('rootFolder') : f.name)}</bdi></b>
-          <span><bdi dir="auto">${f.parent ? `${esc(f.parent)} · ` : ''}${fmtCount(f.tracks.length, 'track')}</bdi></span>
-        </span>
-      </button>`;
+        <span class="card-title" dir="auto">${esc(f.name === '(root)' ? t('rootFolder') : f.name)}</span>
+        <span class="card-sub" dir="auto">${f.parent ? `${esc(f.parent)} · ` : ''}${fmtCount(f.tracks.length, 'track')}</span>
+      </button></div>`;
     };
-    view.innerHTML = `${head}<div class="folder-grid stagger">${list.map(tile).join('')}</div>`;
+    view.innerHTML = `${head}<div class="grid-albums stagger">${list.map(folderCard).join('')}</div>`;
     hydrateArt(view);
     wireRailPeek(view);
     return;
@@ -814,7 +814,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.53</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.54</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>

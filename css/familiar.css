@@ -818,6 +818,30 @@ html[dir="rtl"] .scroller{
 .scroller > .card.is-peek .card-title,
 .scroller > .card.is-peek .card-sub{ visibility:hidden; }
 
+/* ---------- folders: the same card as artists, with a picture on top ---------- */
+.folder-card{ text-align:start; }
+.folder-card .card-art{ border-radius:12px; }
+.folder-mosaic{
+  display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:1px;
+  overflow:hidden; background:var(--bg-2);
+}
+.folder-mosaic i{
+  background-image:linear-gradient(150deg, hsl(var(--ph-h, 30) 28% 24%), hsl(var(--ph-h, 30) 24% 14%));
+  background-size:cover; background-position:center; background-repeat:no-repeat; display:block;
+}
+.folder-mosaic.n1{ grid-template-columns:1fr; grid-template-rows:1fr; }
+.folder-mosaic.n2{ grid-template-rows:1fr; }
+.folder-mosaic.n3 i:first-child{ grid-row:span 2; }
+.folder-glyph{
+  display:grid; place-items:center; color:rgba(255,255,255,.55);
+  background:linear-gradient(150deg, hsl(calc(var(--ph-h, 30) + 8) 18% 24%), hsl(var(--ph-h, 30) 14% 13%));
+}
+.folder-glyph .ico{ width:34px; height:34px; opacity:.75; }
+
+/* a peeking card keeps its picture and loses its words */
+.scroller > .card.is-peek .card-title,
+.scroller > .card.is-peek .card-sub{ visibility:hidden; }
+
 /* ---------- folders as a grid of pictures, the way a phone shows albums ---------- */
 .folder-grid{
   display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:12px 0 8px;
@@ -873,3 +897,7 @@ html[dir="rtl"] .scroller{
 
 /* the last row must not sit under the tab bar */
 #view{ padding-bottom:calc(var(--tab-h) + var(--safe-b) + 18px); }
+
+/* breathing room under the header and above the tab bar on every grid */
+.grid-albums{ padding-top:10px; padding-bottom:8px; }
+#view{ padding-bottom:calc(var(--tab-h) + var(--safe-b) + 26px); }
