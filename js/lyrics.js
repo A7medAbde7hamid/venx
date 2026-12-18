@@ -94,9 +94,9 @@ async function fetchText(url, { json = false } = {}) {
 }
 
 // ---------- LRCLIB ----------
-async function lrclib(track) {
-  const artist = cleanQuery(track.artist);
-  const title = cleanQuery(track.title);
+async function lrclib(track, override = null) {
+  const artist = cleanQuery(override?.artist ?? track.artist);
+  const title = cleanQuery(override?.title ?? track.title);
   const album = cleanQuery(track.album || '');
   const dur = Math.round(track.duration || 0);
   const qs = new URLSearchParams({ artist_name: artist, track_name: title });
@@ -134,10 +134,10 @@ function fromLrclib(rec, how) {
 // These pages are server-rendered HTML with no CORS headers, so on the web
 // build the browser cannot read them; in the Android wrapper the request goes
 // through the native HTTP bridge and works. Either way the result is cached.
-async function arabicSites(track) {
+async function arabicSites(track, override = null) {
   if (!native.available()) return null;
-  const title = cleanQuery(track.title);
-  const artist = cleanQuery(track.artist);
+  const title = cleanQuery(override?.title ?? track.title);
+  const artist = cleanQuery(override?.artist ?? track.artist);
   for (const site of AR_SITES) {
     try {
       const searchUrl = `https://${site}/?s=${encodeURIComponent(`${title} ${artist}`)}`;
@@ -221,7 +221,7 @@ async function sidecar(track) {
 }
 
 // ---------- public ----------
-export async function ensureLyrics(track, { force = false } = {}) {
+export async function ensureLyrics(track, { force = false, query = null } = {}) {
   if (!track) return null;
   if (inflight.has(track.id)) return inflight.get(track.id);
   const run = (async () => {
@@ -232,11 +232,14 @@ export async function ensureLyrics(track, { force = false } = {}) {
       if (age < 30 * 864e5) return cached;      // negative cache: 30 days
     }
     await put({ id: track.id, state: 'searching', startedAt: Date.now() });
-    const found =
-      (await embedded(track)) ||
-      (await sidecar(track)) ||
-      (await lrclib(track)) ||
-      (await arabicSites(track));
+    // A file called "1" with artist "<unknown>" cannot be found by its own
+    // tags, so the user can hand over the name to search for instead.
+    const found = query
+      ? ((await lrclib(track, query)) || (await arabicSites(track, query)))
+      : ((await embedded(track)) ||
+         (await sidecar(track)) ||
+         (await lrclib(track)) ||
+         (await arabicSites(track)));
     const record = found
       ? { id: track.id, offset: cached?.offset || 0, fetchedAt: Date.now(), ...found }
       : { id: track.id, state: 'notfound', source: null, fetchedAt: Date.now() };

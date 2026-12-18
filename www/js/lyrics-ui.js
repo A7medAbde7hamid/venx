@@ -2,7 +2,7 @@
 // sheet with tap-to-seek, and the tap-to-sync screen that turns a plain text
 // lyric into a timed one by hand.
 import { player, seekTo, toggle, play, position } from './player.js';
-import { ensureLyrics, getCached, linesAt, saveManual, saveTiming, setOffset, plainToLines } from './lyrics.js';
+import { ensureLyrics, put, getCached, linesAt, saveManual, saveTiming, setOffset, plainToLines } from './lyrics.js';
 import { $, $$, escapeHtml as esc, openSheet, closeSheet, toast, fmtTime, isSheetOpen } from './ui.js';
 
 let current = null;      // the lyrics record on screen
@@ -127,6 +127,7 @@ function lyrTools(record) {
       ${record.state === 'synced' ? `<button class="chip-btn" data-lyr="minus"><svg class="ico"><use href="#i-prev"/></svg>0.1s</button>
       <button class="chip-btn" data-lyr="plus"><svg class="ico"><use href="#i-next"/></svg>0.1s</button>` : ''}
       <button class="chip-btn" data-lyr="retry"><svg class="ico"><use href="#i-refresh"/></svg>Search again</button>
+      <button class="chip-btn" data-lyr="byname"><svg class="ico"><use href="#i-search"/></svg>Search by name</button>
     </div>
     ${record.source ? `<div class="lyr-src">${record.timedByHand ? 'Timing set by you' : `Source: ${esc(record.source)}`}${record.offset ? ` · offset ${record.offset > 0 ? '+' : ''}${record.offset.toFixed(1)}s` : ''}</div>` : ''}
   </div>`;
@@ -158,7 +159,41 @@ function wireLyricsSheet(host, track) {
       renderPreview();
       openLyricsSheet();
     }
+    if (what === 'byname') {
+      // a file called "1" has nothing to search for, so ask what to look up
+      const tools = host.querySelector('.lyr-tools');
+      if (!tools) return;
+      tools.innerHTML = `<div class="lyr-byname">
+        <label>Artist<input id="lyrArtist" class="ef-in" value="${esc(track.artist === 'Unknown artist' ? '' : track.artist || '')}" dir="auto"></label>
+        <label>Title<input id="lyrTitle" class="ef-in" value="${esc(track.title || '')}" dir="auto"></label>
+        <button class="btn btn-primary" data-lyrgo="1">Search lyrics</button>
+      </div>`;
+      return;
+    }
   });
+  host.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-lyrgo]')) return;
+    const artist = host.querySelector('#lyrArtist')?.value.trim() || '';
+    const title = host.querySelector('#lyrTitle')?.value.trim() || '';
+    if (!title) return;
+    const btn = host.querySelector('[data-lyrgo]');
+    if (btn) { btn.textContent = 'Searching…'; btn.disabled = true; }
+    const before = current;
+    const found = await ensureLyrics(track, { force: true, query: { artist, title } });
+    // a search by the wrong name must not throw away lyrics that already work
+    if (found.state === 'notfound' && before && before.state && before.state !== 'notfound') {
+      current = await put(before);
+      renderPreview();
+      openLyricsSheet();
+      toast('Nothing found for that name, kept the lyrics you had', 2200);
+      return;
+    }
+    current = found;
+    renderPreview();
+    openLyricsSheet();
+    if (current.state === 'notfound') toast('Still nothing found for that name', 1800);
+  });
+
   // keep the active line in view while the song plays
   const iv = setInterval(() => {
     if (!isSheetOpen()) { clearInterval(iv); return; }

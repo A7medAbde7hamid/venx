@@ -412,3 +412,16 @@ body:has(.az-rail) .track-end{ margin-right:16px; }
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
   overflow:hidden; line-height:1.25;
 }
+
+/* carousels: start flush at the gutter, fade at the right edge so the row
+   reads as continuing instead of as a cut-off card */
+.scroller{
+  margin:0; padding:2px 0 8px;
+  -webkit-mask-image:linear-gradient(to right, #000 0, #000 calc(100% - 34px), transparent 100%);
+  mask-image:linear-gradient(to right, #000 0, #000 calc(100% - 34px), transparent 100%);
+}
+.card-sub{ -webkit-line-clamp:1; white-space:nowrap; text-overflow:ellipsis; }
+.card-title{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lyr-byname{ display:flex; flex-direction:column; gap:10px; padding:4px 0 2px; }
+.lyr-byname label{ display:flex; flex-direction:column; gap:6px; font-size:11.5px; color:var(--muted); }
+.lyr-byname .ef-in{ height:44px; }
