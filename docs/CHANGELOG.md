@@ -15,6 +15,13 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.65
+- Folder tiles are built from the covers inside them: four different covers in a
+  mosaic, two or three filling every cell, one filling the tile, none keeping the
+  neutral placeholder.
+- The media session always carries artwork, falling back to the app's stored
+  cover at 512px when the file has none, and always carries an artist line.
+
 ## 0.2.64
 - Lyric motion is one ease-out with an exact stop: no overshoot, no bounce, and
   a new line bends the move in flight instead of queueing a second one.
