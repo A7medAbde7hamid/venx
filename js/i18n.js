@@ -328,7 +328,7 @@ export function t(key) { return STR[current]?.[key] ?? STR.en[key] ?? key; }
 
 export async function initLang() {
   const s = await getSettings();
-  current = s.lang === 'en' ? 'en' : 'ar';
+  current = s.lang === 'ar' ? 'ar' : 'en';
   document.documentElement.lang = current;
   document.documentElement.dir = current === 'ar' ? 'rtl' : 'ltr';
   return current;

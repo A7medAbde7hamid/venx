@@ -1007,3 +1007,11 @@ html[dir="rtl"] .scroller{
 .wifi-qr{ display:flex; justify-content:center; padding:10px 0 4px; }
 .wifi-qr svg{ width:172px; height:172px; border-radius:12px; background:#fff; padding:8px; }
 .wifi-code{ text-align:center; font-size:14px; letter-spacing:.06em; color:var(--text-dim); margin-top:2px; }
+
+/* the player sits centred between the header and the bottom edge, including the
+   gesture bar's inset, so there is no empty band under the utilities */
+.np-body{
+  justify-content:center;
+  padding-top:calc(6px + env(safe-area-inset-top, 0px));
+  padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px));
+}

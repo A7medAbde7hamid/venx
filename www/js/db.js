@@ -75,7 +75,7 @@ export const DEFAULTS = {
   accent: 'blue',           // blue | auto | brass | rose | moss | ice | clay
   accentFromArt: false,
   npMotion: true,
-  lang: 'ar',              // ar | en
+  lang: 'en',              // en | ar - English is the app's own language
   autoPlay: { wired: false, bluetooth: false },  // start on connect: off by default
   normalise: true,         // even out loudness between tracks
   hideCalls: true,         // keep phone call recordings out of the library           // a slow drift on the player while a track plays
