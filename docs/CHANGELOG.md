@@ -15,6 +15,18 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.80
+- Gapless handover: the player never pauses at a media boundary, so MP3 and AAC
+  join sample-accurately and other formats hand over without a restart.
+- The sleep timer lives in the playback service, so it survives the screen going
+  off and a deadline that passed while the app was closed.
+- A "Just added" shelf on the library home, ordered by when a file entered the
+  library rather than by the file's own date.
+
+## 0.2.79
+- Fill missing tags from folder and file names: blanks only, a preview with the
+  count before anything changes, and one-tap undo that restores the exact values.
+
 ## 0.2.78
 - The catalog lives on the search screen: starting points when nothing is typed,
   and a labelled catalog section under the library results when something is.
