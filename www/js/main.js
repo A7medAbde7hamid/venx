@@ -461,6 +461,12 @@ function wire() {
       else toast(res.error === 'not audio' ? t('tLinkBad') : t('tLinkFail')(res.error || 'error'), 5000);
       return;
     }
+    const catTry = e.target.closest('[data-cat-try]');
+    if (catTry) {
+      const input = document.getElementById('searchInput');
+      if (input) { input.value = catTry.dataset.catTry; input.dispatchEvent(new Event('input', { bubbles: true })); }
+      return;
+    }
     if (e.target.closest('[data-act="open-catalog"]')) { location.hash = '#/catalog'; return; }
 
     // seek targets that are not inside the player

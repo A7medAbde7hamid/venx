@@ -48,6 +48,10 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     }
 
     private void command(Context context, String action) {
+        // Nothing is playing and the service is not up: a control that cannot do
+        // anything should still respond, so it opens the app rather than looking
+        // dead.
+        if (!MediaPlaybackService.isAlive()) { openApp(context); return; }
         try {
             SessionToken token = new SessionToken(context,
                     new ComponentName(context, MediaPlaybackService.class));
@@ -67,11 +71,17 @@ public class VenxWidgetProvider extends AppWidgetProvider {
                                     : androidx.media3.common.Player.REPEAT_MODE_ALL);
                         }
                         else if (controller.isPlaying()) controller.pause(); else controller.play();
+                        // the card must reflect what the tap just did
+                        refresh(context, controller.getMediaMetadata(), controller.isPlaying(), null);
                     } finally {
                         controller.release();
                     }
-                } catch (Throwable ignored) { /* the widget tap did nothing, the app still works */ }
+                } catch (Throwable ignored) { openApp(context); }
             }, androidx.core.content.ContextCompat.getMainExecutor(context));
+            // a controller that never connects must not swallow the tap
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                if (!future.isDone()) openApp(context);
+            }, 2000);
         } catch (Throwable ignored) { /* a widget tap must never crash the app */ }
     }
 
@@ -110,6 +120,14 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.widget_title, openPi);
         views.setOnClickPendingIntent(R.id.widget_artist, openPi);
         return views;
+    }
+
+    private static void openApp(Context context) {
+        try {
+            Intent open = new Intent(context, MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            context.startActivity(open);
+        } catch (Throwable ignored) { /* nothing more to do */ }
     }
 
     private static PendingIntent pending(Context context, String action, int code) {

@@ -21,6 +21,7 @@ import androidx.media3.session.MediaSessionService;
 public class MediaPlaybackService extends MediaSessionService {
 
     private static MediaPlaybackService instance;
+    public static boolean isAlive() { return instance != null; }
     public static String creationError = null;
     private ExoPlayer player;
     private MediaSession session;

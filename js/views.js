@@ -481,7 +481,6 @@ export function renderSearch() {
       <svg class="ico"><use href="#i-search"/></svg>
       <input id="searchInput" type="search" placeholder="Songs, artists, albums" autocomplete="off" spellcheck="false" value="${esc(viewState.query)}">
     </div>
-    <button class="btn btn-ghost" data-act="open-catalog" style="margin:0 0 10px;width:100%;height:44px">${esc(t('catalogTitle'))}</button>
     <div id="searchResults"></div>`;
   const input = $('#searchInput');
   input.addEventListener('input', () => {
@@ -501,6 +500,8 @@ function drawSearchResults() {
     host.innerHTML = `
       <div class="section"><div class="section-head"><h2 class="section-title">Search your library</h2></div>
       <p style="color:var(--muted);font-size:13px;line-height:1.6">Everything is matched on this device, as you type. Titles, artists, albums, folders.</p></div>
+      <div class="section"><div class="section-head"><h2 class="section-title">Try the catalog</h2></div>
+        <div class="chip-row">${['Arabic pop', 'Rap', 'Classic', 'Quran', 'Piano'].map((c) => `<button class="chip" data-cat-try="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>
       ${recent.length ? `<div class="section"><div class="section-head"><h2 class="section-title">${t('recentlyPlayed')}</h2></div>
         <div class="scroller">${recent.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="recent">
           ${artBox(t, 'card-art')}
@@ -512,14 +513,51 @@ function drawSearchResults() {
   viewState.list = results;
   viewState.context = 'Search';
   if (!results.length) {
-    host.innerHTML = `<div class="empty"><svg class="ico"><use href="#i-search"/></svg><h3>${t('emptyNoMatches')}</h3><p>${t('emptyNoMatchesBody')(esc(q))}</p></div>`;
+    host.innerHTML = `<div class="empty"><svg class="ico"><use href="#i-search"/></svg><h3>${t('emptyNoMatches')}</h3><p>${t('emptyNoMatchesBody')(esc(q))}</p></div>
+      <div id="catSection"></div>`;
+    drawCatalogSection(q);
     return;
   }
-  host.innerHTML = `<div class="lib-stats" style="margin-top:16px">${fmtCount(results.length, 'result')}</div><div class="tracks" id="trackList"></div>`;
+  host.innerHTML = `<div class="lib-stats" style="margin-top:16px">${fmtCount(results.length, 'result')}</div><div class="tracks" id="trackList"></div>
+    <div id="catSection"></div>`;
   const mount = $('#trackList');
   if (viewState.vlist) viewState.vlist.destroy();
   viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
   viewState.vlist.set(results);
+  drawCatalogSection(q);
+}
+
+// The catalog lives on this screen rather than behind a button: his library is
+// a local answer and always arrives first, and the network section fills in
+// under it, saying so while it looks and if it cannot be reached.
+let catSeq = 0;
+async function drawCatalogSection(q) {
+  const host = document.getElementById('catSection');
+  if (!host) return;
+  const seq = ++catSeq;
+  host.innerHTML = `<div class="section"><div class="section-head"><h2 class="section-title">From the catalog</h2></div>
+    <p class="cat-note" id="catNote">Looking…</p><div id="catList"></div></div>`;
+  let items = [];
+  try {
+    const { searchCatalog } = await import('./catalog.js');
+    items = await searchCatalog(q, { limit: 12 });
+  } catch { items = []; }
+  if (seq !== catSeq) return;
+  const note = document.getElementById('catNote');
+  const list = document.getElementById('catList');
+  if (!list) return;
+  if (!items.length) {
+    if (note) note.textContent = 'The catalog did not answer. Your library results above are complete.';
+    return;
+  }
+  if (note) note.textContent = 'Streaming catalogue — thirty-second previews.';
+  list.innerHTML = items.map((r) => `
+    <div class="cat-row" data-cat-id="${esc(r.id)}">
+      <div class="cat-art">${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : ''}</div>
+      <div class="cat-text"><b dir="auto">${esc(r.title)}</b><span dir="auto">${esc(r.artist)}</span></div>
+      <button class="cat-play" data-cat-play="${esc(r.id)}">${esc(t('previewPlay'))}</button>
+    </div>`).join('');
+  viewState.catalogResults = items;
 }
 
 // ---------- album / artist / folder / playlist ----------
@@ -844,7 +882,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.77</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.78</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
