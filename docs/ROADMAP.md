@@ -26,3 +26,18 @@ Ordered by what a person would notice first, not by what is easy.
 - Pulling tracks out of Spotify, Anghami or YouTube Music.
 - Ads, accounts, analytics, or anything leaving the phone except the lyrics
   lookup.
+
+## Where the list stands (0.2.43)
+
+Done and verified in the browser: Arabic pass, call recordings hidden, covers
+for tracks that have none, catalog search with previews, link download, open
+catalog, folders, library audit, bulk metadata and cover editing, backup and
+restore through the share sheet, duplicates, .lrc import, mixes, story image,
+speed at 600 tracks, coverless placeholder, measured loudness job.
+
+Proven on the device: background playback and the lock-screen card (0.2.26,
+confirmed by Ahmed with a screenshot of the shade).
+
+Not started, and cannot be finished without him: Google Drive import (needs his
+authorisation), transfer from a computer over Wi-Fi, auto-play on headphone or
+Bluetooth connect (both need a device pass).

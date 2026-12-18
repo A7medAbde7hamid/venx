@@ -15,6 +15,11 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.43
+- A peeking card in a sideways row shows its cover and no words, recomputed on
+  render and scroll; rails clip at the page gutter.
+- The last English toasts in the player and lyrics screens now speak Arabic.
+
 ## Unreleased
 - Mixes built from real plays: most played (two plays or more), new this week
   (seven days, hidden when thin), forgotten, more like what is playing, and the
