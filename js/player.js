@@ -488,6 +488,51 @@ export function cycleRepeat() {
   toast(player.repeat === 'off' ? 'Repeat off' : player.repeat === 'all' ? 'Repeat queue' : 'Repeat one', 1200);
 }
 
+// ---------- the queue as something he can change ----------
+// Reordering the list without telling the player would leave two orders that
+// disagree, so the player is re-sent the whole queue with the current track's
+// new index and the position it is already at.
+export async function reorderQueue(from, to) {
+  if (from === to || from < 0 || to < 0) return false;
+  const q = player.queue.slice();
+  if (from >= q.length || to >= q.length) return false;
+  const current = q[player.index];
+  const [moved] = q.splice(from, 1);
+  q.splice(to, 0, moved);
+  player.queue = q;
+  const at = current ? q.indexOf(current) : 0;
+  player.index = at < 0 ? 0 : at;
+  await pushQueueToPlayer();
+  bus.emit('queue', player.queue);
+  return true;
+}
+
+export async function removeFromQueue(i) {
+  if (i < 0 || i >= player.queue.length) return false;
+  const wasCurrent = i === player.index;
+  const q = player.queue.slice();
+  q.splice(i, 1);
+  if (!q.length) { player.queue = []; player.index = 0; return true; }
+  player.queue = q;
+  if (wasCurrent) { player.index = Math.min(i, q.length - 1); }
+  else if (i < player.index) player.index -= 1;
+  await pushQueueToPlayer();
+  bus.emit('queue', player.queue);
+  return true;
+}
+
+async function pushQueueToPlayer() {
+  try {
+    if (!native.available()) return;
+    const pos = player._pos || 0;
+    const items = player.queue.map((t) => ({
+      uri: t.uri || `content://media/external/audio/media/${t.nativeId}`,
+      title: t.title || '', artist: sessionArtist(t), album: t.album || '', artUrl: '',
+    }));
+    await native.setPlaylist(items, player.index, Math.round(pos * 1000));
+  } catch { /* the list stays right even if the phone refuses */ }
+}
+
 // ---------- sleep timer ----------
 export function setSleep(minutes) {
   clearInterval(player._sleepTimer);

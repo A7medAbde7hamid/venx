@@ -1,7 +1,7 @@
 // Venx — the lyrics page: its own full screen, the line being sung pinned to
 // the middle of it, everything else fading with distance from that line.
 import { player } from './player.js';
-import { ensureLyrics, getCached, linesAt, plainToLines } from './lyrics.js';
+import { ensureLyrics, getCached, linesAt, plainToLines, setOffset } from './lyrics.js';
 import { $, escapeHtml as esc } from './ui.js';
 
 let record = null;
@@ -53,10 +53,35 @@ export async function openLyricsPage() {
     fade();
     return;
   }
+  // Some .lrc files are early or late. He can shift the whole file rather than
+  // live with it, and the shift is remembered for this track.
+  setupOffset(rec);
   bindScroll();
   lastIdx = -1;
   const first = record?.lines?.length ? linesAt(record, 0).index : 0;
   centerOn(Math.max(0, first), false);
+}
+
+function setupOffset(rec) {
+  const box = $('#lyrOffset');
+  const val = $('#lyrOffVal');
+  if (!box || !val) return;
+  if (!rec?.lines?.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const show = () => { val.textContent = `${(record?.offset || 0).toFixed(1)}s`; };
+  show();
+  const bump = async (d) => {
+    if (!record || !track) return;
+    const next = Math.round(((record.offset || 0) + d) * 10) / 10;
+    record = { ...record, offset: next };
+    show();
+    await setOffset(track, next);
+    if (lastIdx >= 0) centerOn(lastIdx, true);
+  };
+  const minus = $('#lyrOffMinus');
+  const plus = $('#lyrOffPlus');
+  if (minus) minus.onclick = () => bump(-0.2);
+  if (plus) plus.onclick = () => bump(0.2);
 }
 
 export function closeLyricsPage() {

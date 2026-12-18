@@ -930,7 +930,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.80</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.81</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1184,21 +1184,80 @@ export async function openAddToPlaylist(trackIds) {
 }
 
 export function openQueue() {
-  const rows = player.queue.map((t, i) => `<button class="queue-row ${i === player.index ? 'is-cur' : ''}" data-qi="${i}">
+  const rowHtml = (t, i) => `<div class="queue-row ${i === player.index ? 'is-cur' : ''}" data-qi="${i}">
     <span class="qn">${i + 1}</span>
     ${t.artId ? `<img data-art="${esc(t.artId)}" alt="">` : `<span class="qa"></span>`}
     <span class="track-meta"><span class="track-name" dir="auto">${esc(t.title)}</span><span class="track-sub">${esc(t.artist)}</span></span>
     <span class="track-dur">${t.duration ? fmtTime(t.duration) : ''}</span>
-  </button>`).join('');
+    <span class="q-grab" data-grab="${i}" aria-label="Reorder">≡</span>
+  </div>`;
   openSheet({
-    title: `Queue · ${player.queue.length} ${player.queue.length === 1 ? 'track' : 'tracks'}`,
-    body: rows || `<div class="empty"><p>${t('emptyNothingQueued')}</p></div>`,
+    title: `${t('queue')} · ${player.queue.length}`,
+    body: player.queue.length ? player.queue.map(rowHtml).join('') : `<div class="empty"><p>${t('emptyNothingQueued')}</p></div>`,
     onMount: (body) => {
       hydrateArt(body);
+      let dragFrom = -1;
+      let dragging = false;
+      let startY = 0;
+      let startX = 0;
+      const rows = () => [...body.querySelectorAll('[data-qi]')];
+
+      const onDown = (e) => {
+        const grab = e.target.closest('[data-grab]');
+        const row = e.target.closest('[data-qi]');
+        if (!row) return;
+        dragFrom = Number(row.dataset.qi);
+        startY = e.clientY; startX = e.clientX;
+        dragging = !!grab;
+        if (dragging) { row.classList.add('is-dragging'); row.setPointerCapture?.(e.pointerId); }
+      };
+      const onMove = (e) => {
+        const row = e.target.closest?.('[data-qi]');
+        if (!dragging || dragFrom < 0 || !row) return;
+        const dy = e.clientY - startY;
+        row.style.transform = `translateY(${dy}px)`;
+        row.style.zIndex = '3';
+      };
+      const onUp = async (e) => {
+        const row = body.querySelector('.is-dragging');
+        const from = dragFrom;
+        const dx = e.clientX - startX;
+        dragFrom = -1;
+        if (!row) {
+          // a sideways swipe on a row removes it
+          const r = e.target.closest?.('[data-qi]');
+          if (r && Math.abs(dx) > 80) {
+            const i = Number(r.dataset.qi);
+            const { removeFromQueue } = await import('./player.js');
+            await removeFromQueue(i);
+            closeSheet(); openQueue();
+          }
+          return;
+        }
+        dragging = false;
+        row.style.transform = '';
+        row.style.zIndex = '';
+        row.classList.remove('is-dragging');
+        const rowsArr = rows();
+        const h = row.offsetHeight || 1;
+        const target = Math.max(0, Math.min(rowsArr.length - 1, from + Math.round((e.clientY - startY) / h)));
+        if (target !== from) {
+          const { reorderQueue } = await import('./player.js');
+          await reorderQueue(from, target);
+          closeSheet();
+          openQueue();
+        }
+      };
+      body.addEventListener('pointerdown', onDown);
+      body.addEventListener('pointermove', onMove);
+      body.addEventListener('pointerup', onUp);
       body.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-qi]');
-        if (!btn) return;
-        const i = Number(btn.dataset.qi);
+        if (dragging) return;
+        const grab = e.target.closest('[data-grab]');
+        if (grab) return;
+        const row = e.target.closest('[data-qi]');
+        if (!row) return;
+        const i = Number(row.dataset.qi);
         import('./player.js').then(({ playIndex }) => { playIndex(i); closeSheet(); });
       });
     },
