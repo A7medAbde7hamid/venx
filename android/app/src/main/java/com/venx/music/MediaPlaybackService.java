@@ -6,6 +6,7 @@ import android.content.Intent;
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
+import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.DefaultMediaNotificationProvider;
 import androidx.media3.session.MediaSession;
@@ -23,6 +24,19 @@ public class MediaPlaybackService extends MediaSessionService {
     public static String creationError = null;
     private ExoPlayer player;
     private MediaSession session;
+
+    // Everything the rest of the app is allowed to read about playback lives in
+    // these plain fields, written on the main thread as the player changes. Any
+    // other thread can read them safely; nothing outside the main thread ever
+    // touches the ExoPlayer instance itself, which is what crashed the app when
+    // Device check was opened.
+    private volatile boolean statePlayWhenReady = false;
+    private volatile int statePlaybackState = 1;
+    private volatile int stateItemCount = 0;
+    private volatile int stateIndex = 0;
+    private volatile long statePositionMs = 0;
+    private volatile int stateSessionId = 0;
+    private volatile boolean stateReady = false;
 
     public static MediaPlaybackService get() {
         return instance;
@@ -74,6 +88,14 @@ public class MediaPlaybackService extends MediaSessionService {
         session = new MediaSession.Builder(this, player)
                 .setSessionActivity(contentIntent)
                 .build();
+
+        player.addListener(new Player.Listener() {
+            @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) { snapshot(); }
+            @Override public void onPlaybackStateChanged(int playbackState) { snapshot(); }
+            @Override public void onMediaItemTransition(androidx.media3.common.MediaItem item, int reason) { snapshot(); }
+            @Override public void onIsPlayingChanged(boolean isPlaying) { snapshot(); }
+        });
+        snapshot();
     }
 
     @Nullable
@@ -107,14 +129,31 @@ public class MediaPlaybackService extends MediaSessionService {
         super.onDestroy();
     }
 
-    /** One line the Device check can read: is the session real and is it playing. */
+    // Called on the main thread only, from the player listener and from onStart.
+    private void snapshot() {
+        try {
+            if (player == null) { stateReady = false; return; }
+            statePlayWhenReady = player.getPlayWhenReady();
+            statePlaybackState = player.getPlaybackState();
+            stateItemCount = player.getMediaItemCount();
+            stateIndex = player.getCurrentMediaItemIndex();
+            statePositionMs = player.getCurrentPosition();
+            stateSessionId = player.getAudioSessionId();
+            stateReady = true;
+        } catch (Throwable ignored) { /* a snapshot must never break playback */ }
+    }
+
+    /** Safe from any thread: reads the cached fields, never the player. */
     public String describe() {
-        if (player == null) return "no player";
-        return "playWhenReady=" + player.getPlayWhenReady()
-                + " state=" + player.getPlaybackState()
-                + " items=" + player.getMediaItemCount()
-                + " index=" + player.getCurrentMediaItemIndex()
+        if (!stateReady) return "no player";
+        return "playWhenReady=" + statePlayWhenReady
+                + " state=" + statePlaybackState
+                + " items=" + stateItemCount
+                + " index=" + stateIndex
                 + " session=" + (session != null);
     }
+
+    public int sessionId() { return stateSessionId; }
+    public boolean playing() { return statePlayWhenReady; }
 
 }

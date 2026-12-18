@@ -410,7 +410,9 @@ public class VenxMediaPlugin extends Plugin {
             }
             return true;
         }
-        if (player() != null) return true;
+        // Never call player() from this thread: the service being alive is the
+        // only thing this method needs to know.
+        if (MediaPlaybackService.get() != null) return true;
         Context ctx = getContext();
         try {
             ctx.startService(new Intent(ctx, MediaPlaybackService.class));
@@ -419,10 +421,10 @@ public class VenxMediaPlugin extends Plugin {
             return false;
         }
         long deadline = System.currentTimeMillis() + 800;
-        while (player() == null && System.currentTimeMillis() < deadline) {
+        while (MediaPlaybackService.get() == null && System.currentTimeMillis() < deadline) {
             try { Thread.sleep(20); } catch (InterruptedException ignored) {}
         }
-        return player() != null;
+        return MediaPlaybackService.get() != null;
     }
 
     @PluginMethod
