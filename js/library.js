@@ -64,10 +64,27 @@ export async function fixUntaggedTitles() {
   return changed.length;
 }
 
+// A phone's media database treats call recordings as music. They are not: they
+// are named "1", "2", "Call", they live in a Call folder, and they sit between
+// songs. They stay in the database, they just do not come into the library
+// unless the switch in Settings brings them back.
+const CALL_HINTS = /(^|[\\/\s_-])(call(s)?( recordings?)?|recordings?|callrecorder)([\\/\s_.-]|$)/i;
+export function isCallRecording(t) {
+  const name = `${t.name || ''} ${t.relPath || ''} ${t.folder || ''}`;
+  const title = String(t.title || '').trim();
+  if (/^(call|call recording|record(ing)?)$/i.test(title)) return true;
+  if (CALL_HINTS.test(name)) return true;
+  // "1 - <unknown> - Call" style rows: a bare number with no artist and no album
+  if (/^\d{1,3}$/.test(title) && !t.album && (!t.artist || /^<unknown>$/i.test(t.artist)) && /call/i.test(name)) return true;
+  return false;
+}
+
 export async function loadLibrary() {
   try { await fixUntaggedTitles(); } catch { /* a naming pass must never block the library */ }
   const [tracks, sources] = await Promise.all([db.getAll('tracks'), db.getAll('sources')]);
-  lib.tracks = tracks;
+  const settings = await getSettings();
+  lib.tracks = settings.hideCalls === false ? tracks : tracks.filter((t) => !isCallRecording(t));
+  lib.hiddenCalls = tracks.length - lib.tracks.length;
   lib.sources = sources;
   lib.byId = new Map(tracks.map((t) => [t.id, t]));
   fpIndex.clear();

@@ -75,7 +75,8 @@ export const DEFAULTS = {
   accent: 'blue',           // blue | auto | brass | rose | moss | ice | clay
   accentFromArt: false,
   npMotion: true,
-  lang: 'ar',              // ar | en           // a slow drift on the player while a track plays
+  lang: 'ar',              // ar | en
+  hideCalls: true,         // keep phone call recordings out of the library           // a slow drift on the player while a track plays
   volume: 1,
   rate: 1,
   sort: 'title',            // title | artist | album | added | duration

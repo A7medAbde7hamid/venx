@@ -488,6 +488,13 @@ async function handleAction(act, el) {
       await render();
       break;
     }
+    case 'toggle-calls': {
+      const s = await getSettings();
+      await setSettings({ hideCalls: s.hideCalls === false });
+      await loadLibrary();
+      await render();
+      break;
+    }
     case 'toggle-motion': {
       const s = await getSettings();
       await setSettings({ npMotion: s.npMotion === false });
