@@ -849,6 +849,9 @@ async function handleAction(act, el) {
     }
     case 'diagnostics': {
       const d = await native.diagnostics();
+      const { diagLines } = await import('./diag-lines.js');
+      const diag = await import('./diag.js');
+      const sum = diag.summary();
       const withCover = lib.tracks.filter((t) => t.artId).length;
       const health = {
         tracks: lib.tracks.length,
@@ -857,76 +860,14 @@ async function handleAction(act, el) {
         withoutCover: lib.tracks.length - withCover,
         sources: lib.sources.map((x) => `${x.kind}:${x.name}`),
       };
-      const diag = await import('./diag.js');
-      const sum = diag.summary();
-      const up = sum.upgrade;
-      const upLine = !up || up.verdict === 'first'
-        ? 'Library after upgrade: first run recorded, nothing to compare yet'
-        : up.verdict === 'kept'
-          ? `Library survived the upgrade: ${up.after.tracks} tracks, ${up.after.covers} covers, ${up.after.timedLyrics} timed lyric ${up.after.timedLyrics === 1 ? 'set' : 'sets'}`
-          : `Library LOST data in the upgrade: ${up.dropped.join(', ')}`;
-      const play = sum.play;
-      const n = (c, one, many) => `${c} ${c === 1 ? one : many}`;
-      const playLine = play.pauses || play.resumes
-        ? `Pause and resume: ${n(play.pauses, 'pause', 'pauses')}, ${n(play.resumes, 'resume', 'resumes')}, ${n(play.backgrounds, 'background switch', 'background switches')}${play.worstDrift != null ? `, worst position drift ${play.worstDrift.toFixed(1)}s` : ''}`
-        : 'Pause and resume: nothing recorded yet, play something and pause it';
-      const eqs = sum.eq;
-      const eqLine = eqs.applied || eqs.refused
-        ? `Equaliser: ${eqs.applied} applied, ${eqs.refused} refused by the phone${eqs.last && !eqs.last.ok && eqs.last.error ? ` (${eqs.last.error})` : ''}`
-        : 'Equaliser: not tried yet';
-      // What the phone itself confirms about playback, in one line, so the
-      // question "does it survive a locked screen" has an answer that does not
-      // depend on anyone remembering to look.
-      const playState = d.session && d.session !== 'no service'
-        ? `Playback: ${d.session}${d.notificationPosted === true ? ', notification shown' : d.notificationPosted === false ? ', NO notification' : ''}${d.musicActive === true ? ', sound is live' : d.musicActive === false ? ', no sound' : ''}`
-        : `Playback: the player service is not running${d.serviceError ? ` (${d.serviceError})` : ''}`;
-      const lastErr = sum.lastError;
-      const errLine = lastErr
-        ? `Last playback failure: ${lastErr.where} - ${String(lastErr.message).slice(0, 140)}${lastErr.track ? ` (${lastErr.track})` : ''}`
-        : 'Last playback failure: none recorded';
-      const notifLine = d.notificationsAllowed === false
-        ? 'الإشعارات مرفوضة: الكارت على شاشة القفل مش هيظهر لحد ما تسمح بيها من إعدادات التليفون.'
-        : d.notificationsAllowed === true ? 'الإشعارات مسموحة.' : '';
-      const st = await getSettings();
-      const hiddenCount = lib.hiddenCalls || 0;
-      const hiddenList = (lib.hiddenFolders || []).slice(0, 4).map((h) => `${h.folder} (${h.n})`).join('، ');
-      const settingsLine = `اللغة: ${st.lang === 'ar' ? 'العربية' : 'English'} · التسجيلات المخفية: ${hiddenCount} · تسوية الصوت: ${st.normalise === false ? 'مقفولة' : 'مفتوحة'}`;
-      const lat = typeof d.loadLatencyMs === 'number' ? d.loadLatencyMs : -1;
-      const latLine = lat >= 0 ? `زمن بدء الأغنية: ${lat} مللي ثانية` : 'زمن بدء الأغنية: لسه ما اتقاسش';
-      const cardLine = `أزرار الكارت: ${d.hasNext ? 'التالي متاح' : 'التالي مش متاح'} · ${d.hasPrev ? 'السابق متاح' : 'السابق مش متاح'}`;
-      const hiddenLine = hiddenList ? `مجلدات اتعاملت كتسجيلات: ${hiddenList}` : 'مفيش مجلدات تسجيلات مخفية';
-      const gap = typeof d.transitionGapMs === 'number' ? d.transitionGapMs : -1;
-      const gapLine = gap >= 0
-        ? `الانتقال بين الأغاني: ${gap} مللي ثانية${gap < 120 ? ' (متصل)' : ''}`
-        : 'الانتقال بين الأغاني: لسه ما اتقاسش، سيب أغنيتين يخلصوا ورا بعض';
-      // Calls and other apps that take the audio: the phone player pauses and
-      // hands the sound back afterwards, and it only picks up again if it was
-      // the one playing. This line is the count of times that actually happened.
-      const fp = typeof d.focusPauses === 'number' ? d.focusPauses : 0;
-      const fr = typeof d.focusResumes === 'number' ? d.focusResumes : 0;
-      const focusLine = fp === 0
-        ? 'المقاطعات: مفيش مكالمة أو تطبيق وقف الصوت لحد دلوقتي'
-        : `المقاطعات: ${fp} مرة وقف الصوت (مكالمة أو تطبيق تاني)، رجع يشتغل لوحده ${fr} مرة`;
-      const self = sum.self;
-      const selfLine = self.last
-        ? `Self check: ${self.count} recorded, last was ${self.last.reason === 'launch' ? 'at launch' : 'on return to the app'} - session ${self.last.session}, notification ${self.last.notification === true ? 'posted' : self.last.notification === false ? 'MISSING' : 'unknown'}, sound ${self.last.musicActive === true ? 'live' : self.last.musicActive === false ? 'silent' : 'unknown'}`
-        : 'Self check: nothing recorded yet on this install';
+      // Every line below comes from the same translation table as the rest of
+      // the app. These were written inline once and stayed Arabic in an English
+      // app, so they now live in diag-lines.js and go through t().
+      const lines = await diagLines(d, sum);
       openSheet({
-        title: 'Device check',
+        title: t('deviceCheck'),
         body: `<div class="diag-lines">
-            <p>${esc(playState)}</p>
-            <p>${esc(selfLine)}</p>
-            <p>${esc(errLine)}</p>
-            ${notifLine ? `<p>${esc(notifLine)}</p>` : ''}
-            <p>${esc(gapLine)}</p>
-            <p>${esc(focusLine)}</p>
-            <p>${esc(settingsLine)}</p>
-            <p>${esc(hiddenLine)}</p>
-            <p>${esc(cardLine)}</p>
-            <p>${esc(latLine)}</p>
-            <p>${esc(upLine)}</p>
-            <p>${esc(playLine)}</p>
-            <p>${esc(eqLine)}</p>
+            ${lines.map((l) => `<p>${esc(l)}</p>`).join('')}
           </div>
           <pre class="diag">${esc(JSON.stringify({ ...d, library: health, checks: sum, lastPlaybackError: player.lastError || null }, null, 2))}</pre>
           <div style="padding:0 16px 14px;color:var(--muted);font-size:12px;line-height:1.5">

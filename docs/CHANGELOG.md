@@ -15,6 +15,12 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.83
+- Device check speaks the app's language: every line moved into the same
+  translation table as the rest of the interface, in English and Arabic, and the
+  screen title comes from there too. The key audit now covers this sheet, not
+  only the main screens.
+
 ## 0.2.82
 - Interruptions are recorded by the phone: the service counts each time the
   system took audio away (a call, another app) and each time playback picked
