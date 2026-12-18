@@ -153,6 +153,20 @@ async function handQueueToNative() {
   const start = player.index;
   const track = player.queue[start];
   if (!track) return false;
+  // The card in the shade offers previous, play/pause and next. Next only exists
+  // when the player actually has a next item, so a one-track queue is widened to
+  // the library order that contains it - otherwise the button silently vanishes.
+  if (player.queue.length === 1) {
+    try {
+      const { lib, sortedTracks } = await import('./library.js');
+      const order = sortedTracks();
+      const at = order.findIndex((x) => x.id === track.id);
+      if (at >= 0 && order.length > 1) {
+        player.queue = order;
+        player.index = at;
+      }
+    } catch { /* a short queue still plays */ }
+  }
   try {
     const artUrl = await native.artDataUrl(track);
     const items = player.queue.map((t, i) => ({

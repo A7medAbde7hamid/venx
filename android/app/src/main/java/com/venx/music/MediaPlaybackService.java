@@ -37,6 +37,8 @@ public class MediaPlaybackService extends MediaSessionService {
     private volatile long statePositionMs = 0;
     private volatile int stateSessionId = 0;
     private volatile boolean stateReady = false;
+    private volatile boolean stateHasNext = false;
+    private volatile boolean stateHasPrev = false;
     // Gapless is a claim we can measure instead of hope for: the wall-clock gap
     // between the previous item reaching its end and the next one starting.
     private volatile long nearEndAtMs = 0;
@@ -95,6 +97,12 @@ public class MediaPlaybackService extends MediaSessionService {
                 .setSessionActivity(contentIntent)
                 .build();
 
+        // The compact card shows three buttons and Android picks them from what
+        // the session offers. Say explicitly which three, in this order, so next
+        // is never the one that gets dropped.
+        // What the system sees, so the app can report why a button is missing
+        // instead of guessing. Device check prints these two facts.
+
         player.addListener(new Player.Listener() {
             @Override public void onMediaItemTransition(androidx.media3.common.MediaItem item, int reason) {
                 lastTransitionAtMs = System.currentTimeMillis();
@@ -151,6 +159,10 @@ public class MediaPlaybackService extends MediaSessionService {
             stateIndex = player.getCurrentMediaItemIndex();
             statePositionMs = player.getCurrentPosition();
             stateSessionId = player.getAudioSessionId();
+            stateHasNext = player.getAvailableCommands().contains(
+                    androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM);
+            stateHasPrev = player.getAvailableCommands().contains(
+                    androidx.media3.common.Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM);
             long dur = player.getDuration();
             if (dur > 0 && player.getCurrentPosition() >= dur - 400 && nearEndAtMs == 0) {
                 nearEndAtMs = System.currentTimeMillis();
@@ -170,6 +182,8 @@ public class MediaPlaybackService extends MediaSessionService {
     }
 
     public int sessionId() { return stateSessionId; }
+    public boolean hasNext() { return stateHasNext; }
+    public boolean hasPrev() { return stateHasPrev; }
 
     /** The measured gap across the last track change, in ms, or -1 if unknown. */
     public long lastTransitionGap() { return lastTransitionGapMs; }
