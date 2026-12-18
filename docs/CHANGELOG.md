@@ -15,6 +15,18 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.53
+- One entry per credited artist: the credit is split on the separators files
+  actually use, a track belongs to each name it credits, and a manual merge
+  fixes the cases parsing cannot ("AFROTO" vs "Afroto ").
+- Room above the tab bar so the last row is reachable.
+
+## 0.2.52
+- Home-screen widget: cover, title, artist, previous, play/pause, next; tapping
+  the cover opens the app.
+- The artwork waits for the sound instead of jumping ahead, and Device check
+  reports how long the sound took to start.
+
 ## 0.2.49
 - Google Drive share links download into the library: the phone follows the
   redirect, handles the virus-scan confirmation, and says plainly when a link is
