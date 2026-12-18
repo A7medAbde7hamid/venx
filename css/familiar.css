@@ -914,3 +914,63 @@ html[dir="rtl"] .scroller{
   display:block; max-width:100%; min-width:0;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
+
+/* ---------- now playing, to the standard of a phone's own player ---------- */
+.np-body{ padding:4px 26px calc(14px + var(--safe-b)); gap:0; justify-content:center; }
+.np-art-wrap{ margin:0 0 26px; padding:0; }
+.np-art{
+  width:min(78vw,340px); max-width:min(78vw,340px); border-radius:16px;
+  box-shadow:0 26px 60px -22px rgba(0,0,0,.9), 0 2px 10px rgba(0,0,0,.35);
+}
+.np-titles{ margin:0; }
+.np-title{ font-size:22px; font-weight:700; letter-spacing:-.01em; line-height:1.25; }
+.np-artist{ font-size:14.5px; color:var(--muted); margin-top:3px; }
+.np-timeline{ margin-top:20px; }
+.np-times{ margin-top:8px; font-size:12.5px; letter-spacing:.01em; }
+.np-controls{ margin-top:20px; padding:0; justify-content:space-between; align-items:center; }
+.np-controls .iconbtn.side{ width:44px; height:44px; color:var(--muted); }
+.np-controls .iconbtn.side.is-on{ color:var(--accent); }
+.np-controls .iconbtn.skip{ width:48px; height:48px; }
+.np-controls .playbtn{ width:66px; height:66px; box-shadow:0 12px 28px -10px rgb(var(--a1)/.7); }
+/* the transport arrows point the way they always do, whatever the language */
+[dir="rtl"] #npPrev .ico, [dir="rtl"] #npNext .ico,
+[dir="rtl"] #npPlay .ico, [dir="rtl"] #npShuffle .ico, [dir="rtl"] #npRepeat .ico{ transform:none; }
+.np-row{ display:flex; align-items:center; justify-content:space-between; margin-top:14px; }
+.np-tool{ width:44px; height:44px; color:var(--muted); }
+
+/* the player fills the screen: artwork takes the room, controls sit low */
+.np-body{ justify-content:flex-start; padding-top:2vh; }
+.np-art-wrap{ margin:0 auto 26px; flex:1 1 auto; display:flex; align-items:center; }
+.np-art{ width:min(80vw,352px); max-width:min(80vw,352px); }
+.np-titles{ flex:none; }
+.np-timeline, .np-controls, .np-row{ flex:none; }
+.np-row{ margin-top:18px; }
+
+.np-body{ justify-content:center; }
+.np-art-wrap{ flex:none; }
+.np-titles-text{ text-align:start; }
+.np-title-row{ align-items:center; }
+.np-title, .np-artist{ text-align:start; }
+
+/* a title in a foreign language still sits at the start of the line */
+.np-title, .np-artist{ unicode-bidi:isolate; text-align:start; }
+.np-title{ font-size:21px; font-weight:700; }
+.np-artist{ font-size:14px; margin-top:4px; }
+
+/* one rule for the whole transport: left to right, in every language */
+.np-timeline, .np-controls{ direction:ltr; }
+.np-timeline .np-times{ direction:ltr; }
+/* the two utilities are one group under the controls, not two corners */
+.np-row{ justify-content:center; gap:28px; margin-top:20px; }
+.np-tool{
+  display:flex; flex-direction:column; align-items:center; gap:5px;
+  background:none; border:0; padding:6px 10px; color:var(--muted);
+  font:inherit; font-size:11.5px; cursor:pointer;
+}
+.np-tool .ico{ width:22px; height:22px; }
+.np-tool:active{ color:var(--text) }
+
+/* the words under a tile sit centred under their picture, in every grid */
+.card-title, .card-sub{ text-align:center; }
+.card{ align-items:center; }
+.card .card-art{ align-self:center; }

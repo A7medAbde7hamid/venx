@@ -958,6 +958,8 @@ export async function updateNowPlaying(track) {
   $('#npArtist').textContent = track.artist;
   const source = sourceLabel(track);
   const fromEl = $('#npFrom');
+  const ql = document.querySelector('#npQueue span'); if (ql) ql.textContent = t('queueLabel');
+  const ll = document.querySelector('#npLyricsBtn span'); if (ll) ll.textContent = t('lyricsLabel');
   const srcEl = $('#npSource');
   if (srcEl) srcEl.textContent = source;
   if (fromEl) fromEl.hidden = !source;

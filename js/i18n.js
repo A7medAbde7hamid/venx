@@ -6,6 +6,7 @@ import { getSettings, setSettings } from './db.js';
 const STR = {
   ar: {
     library: 'المكتبة',
+    queueLabel: 'قائمة التشغيل', lyricsLabel: 'الكلمات',
     recent: 'اتسمعت قريب',
     favourites: 'المفضلة',
     search: 'بحث',
@@ -106,6 +107,7 @@ const STR = {
     analysePaused: 'متوقف مؤقتًا', analyseResume: 'كمّل', analysePause: 'وقف مؤقتًا',
     analyseBattery: 'اتوقف عشان البطارية ضعيفة. اشحنه وكمّل.',
     analyseFinished: (d, f) => (f ? `اتقدر ${d} وفشل ${f}` : `اتقاس ${d} من ${d}`), analyseUnavailable: 'القياس بيشتغل على التليفون بس',
+    queueLabel: 'قائمة التشغيل', lyricsLabel: 'الكلمات',
     coverJobStart: 'هات الأغلفة الناقصة', coverJobHint: 'بيدوّر على غلاف لكل أغنية من غير غلاف وبيحفظه. شغال في الخلفية.',
     coverJobProgress: (f, total, pct) => `اتجاب ${f} من ${total} (${pct}%)`,
     coverJobPaused: 'متوقف مؤقتًا', coverJobBattery: 'اتوقف عشان البطارية. اشحنه وكمّل.',
@@ -159,11 +161,6 @@ const STR = {
     analysePaused: 'Paused', analyseResume: 'Resume', analysePause: 'Pause',
     analyseBattery: 'Stopped because the battery is low. Charge it and resume.',
     analyseFinished: (d, f) => (f ? `Measured ${d}, ${f} failed` : `Measured ${d} of ${d}`), analyseUnavailable: 'Measuring runs on the phone only',
-    coverJobStart: 'Fetch missing covers', coverJobHint: 'Looks up a cover for every track that has none and saves it. Runs in the background.',
-    coverJobProgress: (f, total, pct) => `${f} of ${total} (${pct}%)`,
-    coverJobPaused: 'Paused', coverJobBattery: 'Stopped for low battery. Charge it and resume.',
-    coverJobDone: (f, m) => (m ? `Fetched ${f} covers, ${m} failed` : `Fetched ${f} covers`),
-    coverJobNone: 'Every track already has a cover',
     fetchCovers: 'Fetch missing covers', fetchCoversHint: 'Looks up a cover for every track that has none, and writes it only where nothing exists.',
     clearCovers: 'Remove fetched covers', clearCoversHint: 'Removes only the covers the app fetched. Yours are untouched.',
     tCoversStart: (n) => `Looking up ${n} covers…`, tCoversDone: (f, m) => `Fetched ${f} covers${m ? `, ${m} not found` : ''}`,
@@ -192,6 +189,7 @@ const STR = {
   },
   en: {
     library: 'Library',
+    queueLabel: 'Queue', lyricsLabel: 'Lyrics',
     recent: 'Recently played',
     favourites: 'Favourites',
     search: 'Search',
@@ -309,6 +307,7 @@ const STR = {
 let current = 'ar';
 
 export function lang() { return current; }
+export const __STR = STR;
 export function t(key) { return STR[current]?.[key] ?? STR.en[key] ?? key; }
 
 export async function initLang() {
