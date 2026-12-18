@@ -854,6 +854,54 @@ export async function fillMissingCovers({ limit = 25, onProgress = null } = {}) 
 // Undo: forget every cover that came from a lookup, leave the rest alone.
 // Measure the loudness of tracks that have not been measured yet. The number is
 // written onto the track so it is paid for once, not on every play.
+// A backup is the part that cannot be rebuilt from his files: tags he set,
+// favourites, play counts, measured loudness, playlists and settings. The audio
+// stays where it is.
+export async function exportLibrary() {
+  const settings = await getSettings();
+  const playlists = await db.getAll('playlists');
+  return {
+    app: 'venx',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    settings: {
+      theme: settings.theme, accent: settings.accent, layout: settings.layout,
+      lang: settings.lang, seek: settings.seek, normalise: settings.normalise,
+      hideCalls: settings.hideCalls, sort: settings.sort,
+    },
+    tracks: lib.tracks.map((t) => ({
+      key: t.relPath || t.name,
+      title: t.title, artist: t.artist, album: t.album, albumArtist: t.albumArtist,
+      trackNo: t.trackNo, genre: t.genre, fav: !!t.fav, playCount: t.playCount || 0,
+      loudDb: typeof t.loudDb === 'number' ? t.loudDb : null,
+    })),
+    playlists: (playlists || []).map((p) => ({
+      name: p.name, trackKeys: (p.trackIds || []).map((id) => lib.byId.get(id)?.relPath || lib.byId.get(id)?.name).filter(Boolean),
+    })),
+  };
+}
+
+export async function restoreLibrary(data) {
+  if (!data || data.app !== 'venx' || !Array.isArray(data.tracks)) return { ok: false, error: 'not a Venx backup' };
+  const byKey = new Map();
+  for (const t of lib.tracks) byKey.set(t.relPath || t.name, t);
+  const touched = [];
+  for (const row of data.tracks) {
+    const t = byKey.get(row.key);
+    if (!t) continue;
+    for (const k of ['title', 'artist', 'album', 'albumArtist', 'trackNo', 'genre', 'loudDb']) {
+      if (row[k] !== undefined && row[k] !== null) t[k] = row[k];
+    }
+    if (typeof row.fav === 'boolean') t.fav = row.fav;
+    if (typeof row.playCount === 'number') t.playCount = row.playCount;
+    touched.push(t);
+  }
+  if (touched.length) await saveTracks(touched);
+  if (data.settings) await setSettings(data.settings);
+  bus.emit('library', lib);
+  return { ok: true, applied: touched.length, missing: data.tracks.length - touched.length };
+}
+
 export async function analyseLoudness({ limit = 20, onProgress = null } = {}) {
   const todo = lib.tracks.filter((t) => typeof t.loudDb !== 'number').slice(0, limit);
   let done = 0; let failed = 0;

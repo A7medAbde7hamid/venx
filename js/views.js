@@ -5,6 +5,7 @@ import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
 import { t } from './i18n.js';
+import { lib as libState } from './library.js';
 import { searchCatalog, searchArchive, archiveFileUrl, playPreview, stopPreview, previewing } from './catalog.js';
 import { seekUI } from './seek.js';
 import { native } from './native.js';
@@ -606,6 +607,14 @@ export async function renderPlaylist(id) {
 }
 
 // ---------- settings ----------
+function loudLine() {
+  const measured = (libState.tracks || []).filter((x) => typeof x.loudDb === 'number').length;
+  const total = (libState.tracks || []).length;
+  if (!total) return '';
+  const pct = Math.round((measured / total) * 100);
+  return `${measured}/${total} (${pct}%)`;
+}
+
 export async function renderSettings() {
   const s = await getSettings();
   const st = stats();
@@ -658,7 +667,8 @@ export async function renderSettings() {
         </button>
         <button class="set-row" data-act="analyse-audio">
           <svg class="ico"><use href="#i-note"/></svg>
-          <span class="set-row-text"><b>${t('analyseAudio')}</b><span>${t('analyseHint')}</span></span>
+          <span class="set-row-text"><b>${t('analyseAudio')}</b><span id="loudProgress">${esc(loudLine(s))}</span></span>
+          <span class="switch ${s.analyseRunning ? 'is-on' : ''}"></span>
         </button>
         <button class="set-row" data-act="fetch-covers">
           <svg class="ico"><use href="#i-note"/></svg>
@@ -718,7 +728,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.33</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.34</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>

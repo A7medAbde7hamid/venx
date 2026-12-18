@@ -177,7 +177,11 @@ async function pickFolder() {
   if (native.available()) {
     toast(t('tScanning'));
     await importNativeLibrary();
-    await render();
+    try {
+    const { resumeIfUnfinished } = await import('./loudjob.js');
+    resumeIfUnfinished().catch(() => {});
+  } catch { /* a background job must never block startup */ }
+  await render();
     return;
   }
   if (window.showDirectoryPicker) {
@@ -559,14 +563,16 @@ async function handleAction(act, el) {
     }
     case 'analyse-audio': {
       if (!native.available()) { toast(t('analyseUnavailable')); break; }
-      const { lib } = await import('./library.js');
-      const todo = lib.tracks.filter((x) => typeof x.loudDb !== 'number').length;
-      if (!todo) { toast(t('analyseNone')); break; }
-      toast(t('analyseStart')(todo), 5000);
-      const { analyseLoudness } = await import('./library.js');
-      const res = await analyseLoudness({ limit: 30 });
-      toast(t('analyseDone')(res.done, res.failed), 5000);
-      await render();
+      const job = await import('./loudjob.js');
+      if (job.isRunning()) { job.pauseJob(); toast(t('analysePaused')); await render(); break; }
+      const pending = lib.tracks.filter((x) => typeof x.loudDb !== 'number').length;
+      if (!pending) { toast(t('analyseNone')); break; }
+      toast(t('analyseStart')(pending), 4000);
+      job.startJob().then(async (r) => {
+        const st = r.state || {};
+        toast(t('analyseFinished')(st.done || 0, st.failed || 0), 6000);
+        await render();
+      }).catch(() => {});
       break;
     }
     case 'fetch-covers': {
