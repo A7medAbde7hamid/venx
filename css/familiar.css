@@ -1065,3 +1065,15 @@ html[dir="rtl"] .scroller{
 }
 .pl-card .pl-art .ico{ width:24px; height:24px; }
 .pl-card.is-empty .pl-art{ background:transparent; border:1px dashed var(--line); }
+
+/* a playlist card in the folders grid reads as one of the things he made */
+.folder-glyph.is-new{ border:1px dashed var(--line); background:transparent; }
+.confirm-msg{ margin:0; font-size:14px; line-height:1.5; color:var(--muted); }
+.btn-danger{ background:#e0674f; color:#fff; border:none; }
+
+/* ordering a playlist: one row per track, two arrows on the right */
+.reorder-list{ max-height:52vh; overflow:auto; padding:0 6px; }
+.reorder-row{ display:flex; align-items:center; gap:6px; padding:8px 8px; border-bottom:1px solid var(--line); }
+.reorder-row .track-meta{ flex:1; min-width:0; }
+.reorder-row .iconbtn[disabled]{ opacity:.25; }
+.ico-up{ transform:rotate(180deg); }

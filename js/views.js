@@ -4,7 +4,7 @@ import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks
 import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
-import { t } from './i18n.js';
+import { t, tf } from './i18n.js';
 import { lib as libState } from './library.js';
 // a native bridge that is missing or unhappy must never take a screen with it
 const canNative = () => { try { return native.available(); } catch { return false; } };
@@ -329,7 +329,18 @@ export async function renderLibrary() {
         <span class="card-sub" dir="auto">${f.parent ? `${esc(f.parent)} · ` : ''}${fmtCount(f.tracks.length, 'track')}</span>
       </button></div>`;
     };
-    view.innerHTML = `${head}<div class="grid-albums stagger">${list.map(folderCard).join('')}</div>`;
+    // Playlists live in the same grid as folders, because that is where he
+    // looks for "things I put together myself".
+    const plCard = (p) => `<div><button class="card folder-card" data-playlist-id="${esc(p.id)}">
+        <span class="card-art folder-glyph" style="--ph-h:${(phFor(p.id) % 360)}"><svg class="ico"><use href="#i-queue"/></svg></span>
+        <span class="card-title" dir="auto">${esc(p.name)}</span>
+        <span class="card-sub">${fmtCount(p.trackIds.length, 'track')}</span></button></div>`;
+    const plNew = `<div><button class="card folder-card" data-act="new-playlist">
+        <span class="card-art folder-glyph is-new"><svg class="ico"><use href="#i-plus"/></svg></span>
+        <span class="card-title">${t('newPlaylist')}</span>
+        <span class="card-sub">${t('playlistEmptyHint')}</span></button></div>`;
+    const plCards = (playlists || []).map(plCard).join('') + plNew;
+    view.innerHTML = `${head}<div class="grid-albums stagger">${plCards}${list.map(folderCard).join('')}</div>`;
     hydrateArt(view);
     wireRailPeek(view);
     return;
@@ -945,7 +956,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.84</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.85</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1201,6 +1212,27 @@ export async function openAddToPlaylist(trackIds) {
 
 // A name, typed in the app. window.prompt does nothing inside the Android web
 // view, so creating or renaming a playlist on the phone silently failed.
+export function confirmSheet(title, message) {
+  return new Promise((resolve) => {
+    let done = false;
+    openSheet({
+      title,
+      body: `<div class="name-sheet"><p class="confirm-msg">${esc(message)}</p>
+        <div class="name-actions">
+          <button class="btn btn-ghost" data-confirm-no>Cancel</button>
+          <button class="btn btn-danger" data-confirm-yes>${t('delete')}</button>
+        </div></div>`,
+      onMount: (body) => {
+        const finish = (v) => { if (done) return; done = true; resolve(v); closeSheet(); };
+        body.addEventListener('click', (e) => {
+          if (e.target.closest('[data-confirm-yes]')) finish(true);
+          else if (e.target.closest('[data-confirm-no]')) finish(false);
+        });
+      },
+    });
+  });
+}
+
 export function askName(title, value = '', label = 'Name') {
   return new Promise((resolve) => {
     let done = false;
@@ -1210,7 +1242,7 @@ export function askName(title, value = '', label = 'Name') {
         <input class="name-input" id="nameInput" type="text" value="${esc(value)}" placeholder="${esc(label)}" autocomplete="off" />
         <div class="name-actions">
           <button class="btn btn-ghost" data-name-cancel>Cancel</button>
-          <button class="btn" data-name-ok>Save</button>
+          <button class="btn btn-primary" data-name-ok>${t('save')}</button>
         </div></div>`,
       onMount: (body) => {
         const input = body.querySelector('#nameInput');
@@ -1373,20 +1405,74 @@ export function openSortSheet() {
   });
 }
 
+
+// Order inside a playlist, changed with arrows rather than a drag: the list is
+// long, the phone is small, and an arrow lands first time. The order is saved
+// as one list, the same shape the playlist already stores.
+export function openReorderSheet(p) {
+  const ids = p.trackIds.slice();
+  const draw = () => ids.map((tid, i) => {
+    const tr = lib.byId.get(tid);
+    if (!tr) return '';
+    return `<div class="reorder-row">
+      <span class="track-meta"><span class="track-name" dir="auto">${esc(tr.title)}</span>
+        <span class="track-sub">${esc(tr.artist || '')}</span></span>
+      <button class="iconbtn" data-move="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">
+        <svg class="ico ico-up"><use href="#i-chevron-down"/></svg></button>
+      <button class="iconbtn" data-move="down" data-i="${i}" ${i === ids.length - 1 ? 'disabled' : ''} aria-label="Move down">
+        <svg class="ico"><use href="#i-chevron-down"/></svg></button>
+    </div>`;
+  }).join('');
+  openSheet({
+    title: `${t('playlistReorder')} · ${p.name}`,
+    body: `<div class="reorder-list">${draw()}</div>
+      <div class="name-sheet"><div class="name-actions">
+        <button class="btn btn-ghost" data-reorder-cancel>${t('cancel')}</button>
+        <button class="btn btn-primary" data-reorder-save>${t('save')}</button></div></div>`,
+    onMount: (body) => {
+      body.addEventListener('click', async (e) => {
+        const mv = e.target.closest('[data-move]');
+        if (mv) {
+          const i = Number(mv.dataset.i);
+          const j = mv.dataset.move === 'up' ? i - 1 : i + 1;
+          if (j < 0 || j >= ids.length) return;
+          const [x] = ids.splice(i, 1);
+          ids.splice(j, 0, x);
+          body.querySelector('.reorder-list').innerHTML = draw();
+          return;
+        }
+        if (e.target.closest('[data-reorder-cancel]')) { closeSheet(); return; }
+        if (e.target.closest('[data-reorder-save]')) {
+          const { updatePlaylist } = await import('./library.js');
+          p.trackIds = ids;
+          await updatePlaylist(p);
+          closeSheet();
+          renderPlaylist(p.id);
+          toast(t('tPlaylistReordered'));
+        }
+      });
+    },
+  });
+}
+
 export function openPlaylistMenu(p) {
   openSheet({
     title: p.name,
     body: `<button class="opt" data-pm="rename"><svg class="ico"><use href="#i-settings"/></svg>Rename</button>
+      <button class="opt" data-pm="reorder"><svg class="ico"><use href="#i-queue"/></svg>Reorder tracks</button>
       <button class="opt" data-pm="delete" style="color:#e0674f"><svg class="ico" style="color:inherit"><use href="#i-trash"/></svg>Delete playlist</button>`,
     onMount: (body) => {
       body.addEventListener('click', async (e) => {
         const btn = e.target.closest('[data-pm]');
         if (!btn) return;
         const { updatePlaylist, deletePlaylist } = await import('./library.js');
+        if (btn.dataset.pm === 'reorder') { closeSheet(); openReorderSheet(p); return; }
         if (btn.dataset.pm === 'rename') {
           const name = await askName(t('playlistRename'), p.name, t('playlistName'));
           if (name) { p.name = name.trim(); await updatePlaylist(p); renderPlaylist(p.id); }
         } else {
+          const yes = await confirmSheet(t('playlistDelete'), tf('playlistDeleteAsk', { name: p.name }));
+          if (!yes) return;
           await deletePlaylist(p.id);
           location.hash = '#/library';
         }

@@ -15,6 +15,14 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.85
+- Order inside a playlist: a reorder sheet with one row per track and two
+  arrows, saved as one list. Arrows rather than a drag because the list is long
+  and an arrow lands first time on a phone.
+- Playlists appear in the folders grid, next to the folders, with a New playlist
+  card.
+- Deleting a playlist asks first and says the tracks stay in the library.
+
 ## 0.2.84
 - Playlists are made in the app: a name field of their own replaces the browser
   prompt, which the Android web view ignores, so naming a playlist on the phone

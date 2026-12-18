@@ -536,3 +536,28 @@ Object.assign(STR.ar, {
   playlistRename: 'غيّر اسم القائمة',
   playlistEmptyHint: 'سمّيها، وبعدين ضيف أغاني من قائمة الأغنية أو من التحديد',
 });
+
+Object.assign(STR.en, {
+  playlistDelete: 'Delete playlist',
+  playlistDeleteAsk: 'Delete "{name}"? The tracks stay in your library, only the list goes.',
+});
+Object.assign(STR.ar, {
+  playlistDelete: 'امسح القائمة',
+  playlistDeleteAsk: 'تمسح "{name}"؟ الأغاني هتفضل في المكتبة، القائمة بس هي اللي تروح.',
+});
+
+Object.assign(STR.en, {
+  playlistReorder: 'Order in the playlist',
+  tPlaylistReordered: 'Playlist order saved',
+  cancel: 'Cancel',
+  save: 'Save',
+});
+Object.assign(STR.ar, {
+  playlistReorder: 'ترتيب القائمة',
+  tPlaylistReordered: 'ترتيب القائمة اتحفظ',
+  cancel: 'إلغاء',
+  save: 'حفظ',
+});
+
+Object.assign(STR.en, { delete: 'Delete' });
+Object.assign(STR.ar, { delete: 'امسح' });
