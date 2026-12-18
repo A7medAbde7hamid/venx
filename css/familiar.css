@@ -560,15 +560,18 @@ html.light #np .np-bg{ opacity:1; filter:blur(52px) saturate(1.5) brightness(.5)
 .lyr-view{
   position:absolute; inset:0; z-index:2; overflow-y:auto; -webkit-overflow-scrolling:touch;
   scrollbar-width:none;
-  -webkit-mask-image:linear-gradient(180deg, transparent 0, #000 20%, #000 80%, transparent 100%);
-  mask-image:linear-gradient(180deg, transparent 0, #000 20%, #000 80%, transparent 100%);
+  -webkit-mask-image:linear-gradient(180deg, transparent 0, rgba(0,0,0,.25) 8%, #000 30%, #000 70%, rgba(0,0,0,.25) 92%, transparent 100%);
+  mask-image:linear-gradient(180deg, transparent 0, rgba(0,0,0,.25) 8%, #000 30%, #000 70%, rgba(0,0,0,.25) 92%, transparent 100%);
 }
 .lyr-view::-webkit-scrollbar{ display:none; }
 .lyr-list{ position:relative; display:flex; flex-direction:column; gap:20px; padding:50vh 26px; }
 .lyr-line{
   margin:0; text-align:center; color:#fff; font-size:18px; line-height:1.45; font-weight:500;
-  letter-spacing:0; opacity:.32; transition:font-size .18s var(--ease-soft), font-weight .18s;
-  unicode-bidi:plaintext;
+  letter-spacing:0; opacity:.32; unicode-bidi:plaintext;
+  transform-origin:center center; will-change:transform, opacity, filter;
+  transition:font-size .5s cubic-bezier(.22,.61,.36,1),
+             font-weight .5s cubic-bezier(.22,.61,.36,1),
+             opacity .45s linear, transform .45s linear, filter .45s linear;
 }
 .lyr-line.is-now{ font-size:23px; font-weight:650; opacity:1; }
 .lyr-view.is-plain .lyr-list{ padding:28px 26px; min-height:100%; justify-content:center; gap:14px; }

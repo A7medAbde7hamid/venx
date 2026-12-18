@@ -66,6 +66,17 @@ export function closeLyricsPage() {
   setTimeout(() => { if (!page.classList.contains('show')) page.hidden = true; }, 240);
 }
 
+export function __lyrDebug(t = 30) {
+  return {
+    hasRecord: !!record,
+    lines: record?.lines?.length || 0,
+    lastIdx,
+    at: record?.lines?.length ? linesAt(record, t).index : null,
+    holdUntil,
+    open: lyricsPageOpen(),
+  };
+}
+
 export function lyricsPageOpen() {
   const p = $('#lyrPage');
   return !!p && !p.hidden;
@@ -86,7 +97,7 @@ function bindScroll() {
   if (bound) return;
   bound = true;
   const view = $('#lyrView');
-  const hold = () => { holdUntil = Date.now() + 1800; };
+  const hold = () => { holdUntil = Date.now() + 4000; };
   view.addEventListener('touchstart', hold, { passive: true });
   view.addEventListener('wheel', hold, { passive: true });
   view.addEventListener('pointerdown', hold);
@@ -99,14 +110,32 @@ function bindScroll() {
   }, 700);
 }
 
+// A continuous glide rather than a jump: the page eases toward the line being
+// sung over half a second, and a hand on the screen wins until it lets go.
+let anim = null;
 function centerOn(i, smooth) {
   const view = $('#lyrView');
   const list = $('#lyrList');
   const el = list.children[i];
   if (!el || !view) return;
-  const target = el.offsetTop + el.offsetHeight / 2 - view.clientHeight / 2;
-  view.scrollTo({ top: Math.max(0, target), behavior: smooth ? 'smooth' : 'auto' });
-  fade();
+  const target = Math.max(0, el.offsetTop + el.offsetHeight / 2 - view.clientHeight / 2);
+  if (!smooth) { view.scrollTop = target; fade(); return; }
+  if (anim) cancelAnimationFrame(anim);
+  const from = view.scrollTop;
+  const delta = target - from;
+  if (Math.abs(delta) < 1) { fade(); return; }
+  const dur = Math.min(620, Math.max(380, Math.abs(delta) * 1.6));
+  const t0 = performance.now();
+  const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+  const step = (now) => {
+    if (Date.now() < holdUntil) { anim = null; return; }   // his finger took over
+    const k = Math.min(1, (now - t0) / dur);
+    view.scrollTop = from + delta * ease(k);
+    fade();
+    if (k < 1) anim = requestAnimationFrame(step);
+    else anim = null;
+  };
+  anim = requestAnimationFrame(step);
 }
 
 // distance from the middle decides how loud a line is
@@ -119,7 +148,12 @@ function fade() {
   for (const el of list.children) {
     const c = el.offsetTop + el.offsetHeight / 2;
     const d = Math.abs(c - cy);
-    const o = Math.max(0.12, 1 - d / reach);
+    const k = Math.min(1, d / reach);
+    const o = Math.max(0.1, 1 - k * 0.95);
+    const scale = 1 - k * 0.16;
+    const blur = k > 0.55 ? (k - 0.55) * 5 : 0;
     el.style.opacity = o.toFixed(3);
+    el.style.transform = `scale(${scale.toFixed(3)})`;
+    el.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : 'none';
   }
 }
