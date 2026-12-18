@@ -185,6 +185,42 @@ export async function importFiles(fileList, { label = 'Selected files' } = {}) {
 // A direct link to an audio file is another way in. It downloads to a temporary
 // file, checks it is audio, and only then becomes a track: a failed or
 // interrupted download leaves nothing behind in the library.
+// Google Drive share links do not serve the file: they redirect through a
+// confirmation page. The phone follows the redirect and reports plainly when a
+// link is not shared publicly, which is the failure people actually hit.
+export function driveFileId(url) {
+  const u = String(url || '');
+  const patterns = [/\/file\/d\/([\w-]{10,})/, /[?&]id=([\w-]{10,})/, /\/d\/([\w-]{10,})/];
+  for (const re of patterns) {
+    const m = u.match(re);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+export function driveDirectUrl(url) {
+  const id = driveFileId(url);
+  if (!id) return null;
+  return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+}
+
+export async function addFromDriveLink(url) {
+  const direct = driveDirectUrl(url);
+  if (!direct) return { ok: false, reason: 'not-drive' };
+  const name = `drive-${driveFileId(url)}.mp3`;
+  const res = await native.downloadUrl(direct, name);
+  if (!res?.ok) return { ok: false, reason: res?.reason || 'network' };
+  try {
+    const src = window.Capacitor?.convertFileSrc ? window.Capacitor.convertFileSrc(res.path) : res.path;
+    const blob = await (await fetch(src)).blob();
+    const file = new File([blob], name, { type: blob.type || 'audio/mpeg' });
+    const added = await importFiles([file], { label: 'Drive' });
+    return { ok: added > 0, added };
+  } catch (e) {
+    return { ok: false, reason: 'import', error: String(e?.message || e) };
+  }
+}
+
 export async function addFromUrl(rawUrl) {
   const url = String(rawUrl || '').trim();
   if (!/^https?:\/\//i.test(url)) return { ok: false, error: 'link' };

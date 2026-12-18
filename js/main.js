@@ -372,9 +372,18 @@ function wire() {
     if (e.target.closest('#linkGo')) {
       const input = $('#linkInput');
       const url = input?.value || '';
+      const lib2 = await import('./library.js');
+      // A Drive link is a different animal: it redirects and it can be private.
+      if (lib2.driveFileId(url)) {
+        toast(t('driveFetching'), 4000);
+        const res = await lib2.addFromDriveLink(url);
+        if (res.ok) { toast(t('tLinkDone')(res.added)); await loadLibrary(); await render(); }
+        else if (res.reason === 'not-shared') toast(t('driveNotShared'), 7000);
+        else toast(t('tLinkFail')(res.reason || 'error'), 6000);
+        return;
+      }
       toast(t('linkAdd') + '…', 2500);
-      const { addFromUrl } = await import('./library.js');
-      const res = await addFromUrl(url);
+      const res = await lib2.addFromUrl(url);
       if (res.ok) { toast(t('tLinkDone')(res.added)); await loadLibrary(); await render(); }
       else toast(res.error === 'not audio' ? t('tLinkBad') : t('tLinkFail')(res.error || 'error'), 5000);
       return;

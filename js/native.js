@@ -24,6 +24,11 @@ export const native = {
     }
   },
 
+  async downloadUrl(url, name) {
+    if (!this.available()) return { ok: false, reason: 'unavailable' };
+    try { return (await plugin().downloadUrl({ url, name })) || { ok: false }; } catch (e) { return { ok: false, reason: 'network', error: String(e?.message || e) }; }
+  },
+
   async startWifiTransfer(port = 8123) {
     if (!this.available()) return { ok: false, error: 'Not running on Android' };
     try { return (await plugin().startWifiTransfer({ port })) || { ok: false }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }

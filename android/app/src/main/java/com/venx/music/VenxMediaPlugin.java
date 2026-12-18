@@ -747,6 +747,91 @@ public class VenxMediaPlugin extends Plugin {
     private android.media.AudioDeviceCallback deviceCallback;
 
 
+
+    // A file downloaded by URL, straight to disk. The web layer cannot fetch a
+    // Drive link (redirects, then CORS), so the phone does it and hands back a
+    // path. HTML coming back instead of audio is the "not shared publicly" case.
+    @PluginMethod
+    public void downloadUrl(PluginCall call) {
+        final String url = call.getString("url", "");
+        final String name = call.getString("name", "download.mp3");
+        if (url == null || url.isEmpty()) { call.reject("no url"); return; }
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            java.net.HttpURLConnection conn = null;
+            try {
+                java.io.File dir = new java.io.File(getContext().getFilesDir(), "downloads");
+                if (!dir.exists()) dir.mkdirs();
+                String safe = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+                java.io.File out = new java.io.File(dir, System.currentTimeMillis() + "-" + safe);
+                java.net.URL u = new java.net.URL(url);
+                for (int hop = 0; hop < 6; hop++) {
+                    conn = (java.net.HttpURLConnection) u.openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(20000);
+                    conn.setReadTimeout(30000);
+                    conn.setRequestProperty("User-Agent", "Venx/1.0");
+                    int code = conn.getResponseCode();
+                    String location = conn.getHeaderField("Location");
+                    if (code >= 300 && code < 400 && location != null) {
+                        u = new java.net.URL(u, location);
+                        conn.disconnect();
+                        continue;
+                    }
+                    break;
+                }
+                String type = conn == null ? "" : String.valueOf(conn.getContentType());
+                if (type != null && type.contains("text/html")) {
+                    // Drive answers with a page when the file is not public, or
+                    // when it wants the virus-scan confirmation.
+                    java.io.InputStream es = conn.getErrorStream() != null ? conn.getErrorStream() : conn.getInputStream();
+                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                    byte[] b = new byte[8192]; int r;
+                    while ((r = es.read(b)) > 0 && bos.size() < 400000) bos.write(b, 0, r);
+                    String html = bos.toString("UTF-8");
+                    String token = null;
+                    int at = html.indexOf("confirm=");
+                    if (at > 0) {
+                        int end = at + 8;
+                        while (end < html.length() && "0123456789".indexOf(html.charAt(end)) >= 0) end++;
+                        token = html.substring(at + 8, end);
+                    }
+                    if (token != null && !token.isEmpty()) {
+                        String sep = url.contains("?") ? "&" : "?";
+                        String retry = url + sep + "confirm=" + token;
+                        ret.put("retry", retry);
+                        ret.put("ok", false);
+                        ret.put("reason", "confirm");
+                        call.resolve(ret);
+                        return;
+                    }
+                    ret.put("ok", false);
+                    ret.put("reason", "not-shared");
+                    call.resolve(ret);
+                    return;
+                }
+                java.io.InputStream in = conn.getInputStream();
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+                byte[] buf = new byte[128 * 1024];
+                long total = 0; int read;
+                while ((read = in.read(buf)) > 0) { fos.write(buf, 0, read); total += read; }
+                fos.close(); in.close();
+                ret.put("ok", total > 1024);
+                ret.put("path", out.getAbsolutePath());
+                ret.put("bytes", total);
+                ret.put("type", type);
+                if (total <= 1024) { out.delete(); ret.put("reason", "empty"); }
+            } catch (Throwable t) {
+                ret.put("ok", false);
+                ret.put("reason", "network");
+                ret.put("error", String.valueOf(t.getMessage()));
+            } finally {
+                try { if (conn != null) conn.disconnect(); } catch (Throwable ignored) {}
+            }
+            call.resolve(ret);
+        }).start();
+    }
+
     // ---------- Wi-Fi transfer ----------
     // A tiny HTTP server on the local network: the phone shows an address, the
     // computer opens it and drops files in. Nothing leaves the network, there is
