@@ -1,0 +1,34 @@
+# Changelog
+
+## 0.2.16
+- The whole app takes a dark tint from the current cover; the anti-flash line in
+  index.html no longer overrides it. Browser-verified.
+- Settings wording for the artwork switch now matches the behaviour.
+
+## 0.2.15
+- The ring sits inside the screen with air around it; the cover gives up the
+  width the ring band needs.
+- The seek bar fills its row: visible track, accent fill, handle only while
+  dragging.
+
+## 0.2.14
+- Playback starts the service through a `MediaController` instead of a race.
+- The media notification has its own channel, id and small icon.
+- The queue is handed to ExoPlayer; item changes are reported back to the UI.
+- Swiping the app out of recents no longer stops playback.
+- Circular cover with the progress ring; square cover with the bar stays as an
+  option, and switching moves nothing.
+- Instruction text removed from the player; the seek sheet shows a phone frame.
+- Crash log is readable from Device check (was written but never read).
+
+## 0.2.13
+- Tapping a track no longer throws the library back to the top.
+- Filter chips scroll with an edge fade.
+- Per-line bidi for titles and artist lines.
+- Header scrim so rows pass under it cleanly.
+- The lyrics page: full screen, centred, sung line held in the middle.
+
+## 0.2.12 and earlier
+- Crash capture, filter counts, letter rail, mixes, album and artist pages,
+  equaliser, self-checks, folder albums, editing info and covers, motion pass,
+  the rebuilt now-playing screen.

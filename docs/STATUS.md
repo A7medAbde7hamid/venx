@@ -1,0 +1,26 @@
+# Status: implemented / tested / verified
+
+Three different claims. Nothing moves to "verified" without being seen working
+on a phone.
+
+| Area | Implemented | Tested in browser | Verified on device |
+| --- | --- | --- | --- |
+| Library list, virtual scrolling at 611 rows | yes | yes (row 470 tap holds position) | no |
+| Library filters and chip counts | yes | yes (611 tracks, ~400ms switch) | no |
+| Album, artist, folder, genre, playlist screens | yes | yes | no |
+| Search | yes | yes (query returns rows) | no |
+| Favourites, recently played | yes | yes (empty states) | no |
+| Now-playing screen (Samsung structure) | yes | yes (measured layout) | no |
+| Circular cover + progress ring | yes | yes (ring 344px inside 390) | no |
+| Seek styles (7) + settings preview | yes | yes | no |
+| Lyrics page (full screen, centred, bidi) | yes | yes | no |
+| Lyrics lookup + cache + negative cache | yes | yes (browser, network) | no |
+| Background tint from artwork | yes | yes (measured, contrast 17:1) | no |
+| Motion while playing | built, on a branch | yes (animation on/off, pause freezes) | no |
+| Native playback + media session | yes | not applicable | **no — the open question** |
+| Media notification / lock screen card | yes (code) | not applicable | **no** |
+| Equaliser | yes | not applicable | no |
+| Pause/resume integrity | yes | not applicable | no |
+| Crash log write + read | yes | partial (write path) | no |
+| Import from media database | yes | no | no |
+| Gapless | not wired | - | - |

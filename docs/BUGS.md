@@ -1,0 +1,41 @@
+# Bugs and gaps
+
+Open, worst first. Fixed items move to the changelog.
+
+## P1 — Playback may die with the screen off (open)
+
+Ahmed: no Venx card in the shade or on the lock screen, playback stops when the
+phone locks or the app is backgrounded. The native path exists but the app falls
+back to WebView audio whenever a native call fails, and WebView audio dies with
+the view. 0.2.16 starts the service through a `MediaController`, gives the
+notification its own channel and icon, and hands the queue to ExoPlayer.
+**Unverified on a device.** Device check has a `session` row that says whether
+the session exists and is playing.
+
+## P1 — The app cannot prove its own state (open)
+
+Verification today depends on a person opening Device check. Needs a self-check
+that runs on launch and records: service started, session active, notification
+posted, audio focus held, playback survived background, crash log readable.
+
+## P2 — Untagged files read as "1", "2", "3" (open)
+
+Most of the library has no tags. `fromFilename` strips a leading track number
+only when a separator follows it, so `1.mp3` keeps the digit as its title.
+Options are written up in `docs/untagged.md`.
+
+## P2 — Mixed English and Arabic (open)
+
+Screens mix both languages with no rule. Settings is the most visible.
+
+## P2 — No automated checks in the repo (open)
+
+The browser harness lives outside the repository, so nothing re-runs on change.
+
+## P3 — Gapless not wired (open)
+
+`docs/gapless.md` describes the device checks that must come first.
+
+## P3 — Favourites and recents have no content in the demo (by design)
+
+Not a bug; noted so it is not mistaken for one.
