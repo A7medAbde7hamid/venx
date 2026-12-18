@@ -673,7 +673,7 @@ input[type=range].seek.big::-webkit-slider-thumb{width:14px;height:14px;margin-t
 /* --- fixes --- */
 [hidden]{display:none !important}
 .track-name,.track-sub,.card-title,.card-sub{display:block}
-.track-name,.track-sub,.card-title,.card-sub,.np-title,.np-artist,.np-album,.pb-title,.pb-artist{unicode-bidi:isolate}
+.track-name,.track-sub,.card-title,.card-sub,.np-title,.np-artist,.np-album,.pb-title,.pb-artist{unicode-bidi:plaintext}
 
 .np-art-wrap{position:relative}
 

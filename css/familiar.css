@@ -427,7 +427,13 @@ body:has(.az-rail) .track-end{ margin-right:16px; }
 .lyr-byname .ef-in{ height:44px; }
 
 /* library filters */
-.filter-row{ display:flex; gap:8px; overflow-x:auto; margin:10px 0 2px; padding-bottom:2px; scrollbar-width:none; }
+.filter-row{
+  display:flex; gap:8px; overflow-x:auto; margin:10px 0 2px; padding:0 22px 2px 0;
+  scrollbar-width:none; -webkit-overflow-scrolling:touch;
+  -webkit-mask-image:linear-gradient(90deg, #000 0, #000 calc(100% - 26px), transparent 100%);
+  mask-image:linear-gradient(90deg, #000 0, #000 calc(100% - 26px), transparent 100%);
+}
+.filter-row .filter-chip{ flex:0 0 auto; }
 .filter-row::-webkit-scrollbar{ display:none; }
 .filter-chip{
   flex:none; height:32px; padding:0 13px; border-radius:999px;
@@ -526,3 +532,56 @@ body:has(.az-rail) .track-end{ margin-right:16px; }
 html.light #np .np-bg{ opacity:1; filter:blur(52px) saturate(1.5) brightness(.5); }
 #np, #np .np-title, #np .np-head-mid, #np .np-times, #np .np-head-mid .np-from{ color:#f5f2ec; }
 #np .np-artist, #np .np-from{ color:rgba(245,242,236,.72); }
+
+/* ---------- lyrics page: its own screen, the sung line held in the middle ---------- */
+.lyr-page{
+  position:fixed; inset:0; z-index:72; background:#08080c;
+  opacity:0; transition:opacity .22s var(--ease-soft);
+}
+.lyr-page.show{ opacity:1; }
+.lyr-bg{
+  position:absolute; inset:-22%; background-size:cover; background-position:center;
+  filter:blur(64px) saturate(1.4) brightness(.42); transform:scale(1.18);
+}
+.lyr-page::after{
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(180deg, rgba(8,8,12,.78) 0%, rgba(8,8,12,.72) 40%, rgba(8,8,12,.9) 100%);
+}
+.lyr-head{
+  position:absolute; top:0; left:0; right:0; z-index:3;
+  padding:calc(env(safe-area-inset-top, 0px) + 10px) 10px 6px;
+  display:flex; align-items:center;
+}
+.lyr-view{
+  position:absolute; inset:0; z-index:2; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(180deg, transparent 0, #000 20%, #000 80%, transparent 100%);
+  mask-image:linear-gradient(180deg, transparent 0, #000 20%, #000 80%, transparent 100%);
+}
+.lyr-view::-webkit-scrollbar{ display:none; }
+.lyr-list{ position:relative; display:flex; flex-direction:column; gap:20px; padding:50vh 26px; }
+.lyr-line{
+  margin:0; text-align:center; color:#fff; font-size:18px; line-height:1.45; font-weight:500;
+  letter-spacing:0; opacity:.32; transition:font-size .18s var(--ease-soft), font-weight .18s;
+  unicode-bidi:plaintext;
+}
+.lyr-line.is-now{ font-size:23px; font-weight:650; opacity:1; }
+.lyr-view.is-plain .lyr-list{ padding:28px 26px; min-height:100%; justify-content:center; gap:14px; }
+.lyr-none{
+  position:absolute; inset:0; z-index:2; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:16px; padding:0 30px; text-align:center;
+}
+.lyr-none p{ margin:0; color:rgba(245,242,236,.78); font-size:15.5px; line-height:1.6; }
+#npArt{ cursor:pointer; }
+
+/* the header must cover what scrolls under it, not slice a cover in half */
+.topbar{
+  background:linear-gradient(to bottom, var(--bg) 0%, var(--bg) 74%, color-mix(in srgb, var(--bg) 55%, transparent) 100%);
+  backdrop-filter:blur(16px) saturate(1.2);
+  -webkit-backdrop-filter:blur(16px) saturate(1.2);
+}
+body[data-scrolled="true"] .topbar{
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(24px) saturate(160%);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);
+}

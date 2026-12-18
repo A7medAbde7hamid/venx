@@ -614,7 +614,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>About</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.12</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.13</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -704,7 +704,7 @@ export function openNpMoreSheet() {
     title: 'Now playing',
     body: `
       <button class="opt" data-np="queue"><svg class="ico"><use href="#i-queue"/></svg>Queue</button>
-      <button class="opt" data-np="lyrics"><svg class="ico"><use href="#i-note"/></svg>Lyrics<span class="val">${$('#np').classList.contains('show-lyrics') ? 'On' : 'Off'}</span></button>
+      <button class="opt" data-np="lyrics"><svg class="ico"><use href="#i-note"/></svg>Lyrics</button>
       <button class="opt" data-np="speed"><svg class="ico"><use href="#i-speed"/></svg>Playback speed<span class="val">${st.rate}×</span></button>
       <button class="opt" data-np="sleep"><svg class="ico"><use href="#i-moon"/></svg>Sleep timer<span class="val">${st.sleep ? (st.sleep.mode === 'track' ? 'End of track' : 'On') : 'Off'}</span></button>
       <div class="opt vol-row"><svg class="ico"><use href="#i-volume"/></svg>
@@ -723,9 +723,8 @@ export function openNpMoreSheet() {
         closeSheet();
         if (what === 'queue') openQueue();
         if (what === 'lyrics') {
-          const np = $('#np');
-          np.classList.toggle('show-lyrics');
-          toast(np.classList.contains('show-lyrics') ? 'Lyrics shown' : 'Lyrics hidden', 1200);
+          closeSheet();
+          import('./lyrics-page.js').then((m) => setTimeout(() => m.openLyricsPage(), 260));
         }
         if (what === 'speed') openSpeedSheet();
         if (what === 'sleep') openSleepSheet();

@@ -5,6 +5,7 @@ import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFracti
 import { $, $$, bus, toast, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
 import * as V from './views.js';
 import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-ui.js';
+import { openLyricsPage, closeLyricsPage, lyricsTick as pageTick } from './lyrics-page.js';
 import { seekUI } from './seek.js';
 import { native } from './native.js';
 
@@ -86,7 +87,8 @@ const TOPBAR = {
 
 const ACTION_ICONS = { sort: 'i-sort', import: 'i-folder-plus' };
 
-async function render() {
+async function render(opts = {}) {
+  const keepY = opts.keepScroll ? window.scrollY : 0;
   const route = parseHash();
   state.route = route;
   const cfg = TOPBAR[route.name] || TOPBAR.library;
@@ -113,7 +115,14 @@ async function render() {
     case 'playlist': await V.renderPlaylist(route.param); $('#viewTitle').textContent = 'Playlist'; break;
     default: location.hash = '#/library';
   }
-  window.scrollTo({ top: 0 });
+  // A re-render caused by playing a track must not move the list under the
+  // person's thumb: put the scroll back where it was and redraw the window.
+  if (keepY > 0) {
+    window.scrollTo({ top: keepY });
+    V.viewState.vlist?.draw(true);
+  } else {
+    window.scrollTo({ top: 0 });
+  }
   hydrateArt($('#view'));
   await renderSidebarPlaylists();
 }
@@ -328,6 +337,9 @@ function wire() {
   $('#npClose').addEventListener('click', closeNP);
   $('#pbMain').addEventListener('click', openNP);
   $('#npMore').addEventListener('click', () => V.openNpMoreSheet());
+  $('#lyrClose').addEventListener('click', closeLyricsPage);
+  $('#lyrFind').addEventListener('click', () => { closeLyricsPage(); openLyricsSheet(); });
+  $('#npArt').addEventListener('click', () => openLyricsPage());
   $('#pbQueue').addEventListener('click', V.openQueue);
   $('#npPlay').addEventListener('click', toggle);
   $('#pbPlay').addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
@@ -590,7 +602,7 @@ function wirePlayer() {
     if (V.viewState.vlist) V.viewState.vlist.draw(true);
   });
   bus.on('state', () => { V.syncButtons(); V.renderPlayerBar(); if (V.viewState.vlist) V.viewState.vlist.draw(true); });
-  bus.on('time', ({ t, d }) => { V.updateTimes(t, d); lyricsTick(t); });
+  bus.on('time', ({ t, d }) => { V.updateTimes(t, d); lyricsTick(t); pageTick(t); });
   bus.on('volume', (v) => {
     ['#pbVol'].forEach((sel) => {
       const el = $(sel);
@@ -601,7 +613,29 @@ function wirePlayer() {
   });
   bus.on('rate', () => V.syncButtons());
   bus.on('sleep', () => V.syncButtons());
-  bus.on('library', () => { if (['library', 'favourites', 'recent'].includes(state.route.name)) render(); });
+  // Playing a track updates the recency lists, which changes the height of
+  // everything above the track list. Keep the row the person tapped exactly
+  // where it was on screen, whatever moved above it.
+  bus.on('library', (libArg, meta) => {
+    if (meta?.reason === 'play') return;
+    if (!['library', 'favourites', 'recent'].includes(state.route.name)) return;
+    const rows = [...document.querySelectorAll('.track')];
+    const anchor = rows.find((r) => r.getBoundingClientRect().top > 80);
+    const anchorId = anchor?.dataset.trackId;
+    const wantTop = anchor ? anchor.getBoundingClientRect().top : 0;
+    const pin = () => {
+      if (!anchorId) return;
+      const again = [...document.querySelectorAll('.track')].find((r) => r.dataset.trackId === anchorId);
+      if (!again) return;
+      const delta = again.getBoundingClientRect().top - wantTop;
+      if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+    };
+    render({ keepScroll: true }).then(() => {
+      pin();
+      V.viewState.vlist?.draw(true);
+      requestAnimationFrame(() => { pin(); V.viewState.vlist?.draw(true); });
+    });
+  });
   bus.on('import', (p) => {
     if (p.phase === 'read') toast(`Reading ${p.done} of ${p.total}`, 1200);
     if (p.phase === 'scan' && p.found > 200) toast(`Found ${p.found} files…`, 1500);

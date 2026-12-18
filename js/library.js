@@ -448,7 +448,9 @@ export async function recordPlay(track) {
   track.playedAt = Date.now();
   track.playCount = (track.playCount || 0) + 1;
   await db.put('tracks', track);
-  bus.emit('library', lib);
+  // a play is not a change to the library: nothing on screen needs rebuilding,
+  // and rebuilding it under the person's thumb is what threw the list to the top
+  bus.emit('library', lib, { reason: 'play' });
 }
 
 export async function removeTrack(trackId) {

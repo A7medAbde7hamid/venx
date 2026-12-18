@@ -47,7 +47,7 @@ export const bus = {
     listeners.get(evt).add(fn);
     return () => listeners.get(evt)?.delete(fn);
   },
-  emit(evt, data) { listeners.get(evt)?.forEach((fn) => { try { fn(data); } catch (e) { console.warn(e); } }); },
+  emit(evt, ...args) { listeners.get(evt)?.forEach((fn) => { try { fn(...args); } catch (e) { console.warn(e); } }); },
 };
 
 // ---------- artwork cache ----------

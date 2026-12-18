@@ -175,7 +175,6 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
       <button class="iconbtn skip" id="npNext" aria-label="Next"><svg class="ico"><use href="#i-next"/></svg></button>
       <button class="iconbtn side" id="npRepeat" aria-label="Repeat"><svg class="ico"><use href="#i-repeat"/></svg></button>
     </div>
-    <div class="np-lyrics" id="npLyrics"></div>
   </div>
 </section>
 
@@ -187,6 +186,19 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
     <div class="sheet-body" id="sheetBody"></div>
   </div>
 </div>
+
+
+<section class="lyr-page" id="lyrPage" hidden>
+  <div class="lyr-bg" id="lyrBg" aria-hidden="true"></div>
+  <header class="lyr-head">
+    <button class="iconbtn" id="lyrClose" aria-label="Back to now playing"><svg class="ico"><use href="#i-chevron-down"/></svg></button>
+  </header>
+  <div class="lyr-view" id="lyrView"><div class="lyr-list" id="lyrList"></div></div>
+  <div class="lyr-none" id="lyrNone" hidden>
+    <p id="lyrNoneText">مفيش كلام متسجل للأغنية دي</p>
+    <button class="btn btn-ghost" id="lyrFind">دوّر على الكلام بالاسم</button>
+  </div>
+</section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="drop-hint" id="dropHint"><div><svg class="ico"><use href="#i-upload"/></svg><p>Drop a folder or audio files to add them</p></div></div>
