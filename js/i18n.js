@@ -5,8 +5,12 @@ import { getSettings, setSettings } from './db.js';
 
 const STR = {
   ar: {
+    playlists: 'قوائم التشغيل',
+    newPlaylist: 'قائمة جديدة',
+    localOnly: 'مكتبتك مش بتطلع من التليفون',
+    dropHint: 'اسحب مجلد أو ملفات صوت عشان تضيفها',
     library: 'المكتبة',
-    queueLabel: 'قائمة التشغيل', lyricsLabel: 'الكلمات',
+    queueLabel: 'قائمة التشغيل', lyricsLabel: 'الكلمات', nothingPlaying: 'مفيش حاجة بتشتغل',
     recent: 'اتسمعت قريب',
     favourites: 'المفضلة',
     search: 'بحث',
@@ -201,7 +205,7 @@ const STR = {
   },
   en: {
     library: 'Library',
-    queueLabel: 'Queue', lyricsLabel: 'Lyrics',
+    queueLabel: 'Queue', lyricsLabel: 'Lyrics', nothingPlaying: 'Nothing playing',
     recent: 'Recently played',
     favourites: 'Favourites',
     search: 'Search',

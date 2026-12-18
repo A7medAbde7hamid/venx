@@ -130,7 +130,7 @@ body[data-scrolled="true"] .topbar{
   width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
   color:var(--text);position:relative;transition:background .2s,transform .18s var(--ease),color .2s;
 }
-.iconbtn:hover{background:var(--hover)}
+@media (hover:hover){ .iconbtn:hover{background:var(--hover)} }
 .iconbtn:active{transform:scale(.9)}
 .iconbtn.small{width:34px;height:34px}
 .iconbtn.small .ico{width:19px;height:19px}
