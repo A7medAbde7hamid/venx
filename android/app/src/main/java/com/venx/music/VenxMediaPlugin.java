@@ -227,6 +227,27 @@ public class VenxMediaPlugin extends Plugin {
         // the phone has a notification to show at all
         MediaPlaybackService svc = MediaPlaybackService.get();
         ret.put("session", svc == null ? "no service" : svc.describe());
+        // Facts the phone itself can confirm, so nobody has to be asked to look.
+        try {
+            android.app.NotificationManager nm =
+                    (android.app.NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+            boolean posted = false;
+            if (nm != null) {
+                for (android.service.notification.StatusBarNotification sbn : nm.getActiveNotifications()) {
+                    if (sbn.getId() == 1041) { posted = true; break; }
+                }
+            }
+            ret.put("notificationPosted", posted);
+        } catch (Throwable e) {
+            ret.put("notificationPosted", "unknown");
+        }
+        try {
+            android.media.AudioManager am =
+                    (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            ret.put("musicActive", am != null && am.isMusicActive());
+        } catch (Throwable e) {
+            ret.put("musicActive", "unknown");
+        }
         try {
             ContentResolver cr = getContext().getContentResolver();
             Cursor c = cr.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,

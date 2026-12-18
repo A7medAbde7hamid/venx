@@ -576,9 +576,16 @@ async function handleAction(act, el) {
       const eqLine = eqs.applied || eqs.refused
         ? `Equaliser: ${eqs.applied} applied, ${eqs.refused} refused by the phone${eqs.last && !eqs.last.ok && eqs.last.error ? ` (${eqs.last.error})` : ''}`
         : 'Equaliser: not tried yet';
+      // What the phone itself confirms about playback, in one line, so the
+      // question "does it survive a locked screen" has an answer that does not
+      // depend on anyone remembering to look.
+      const playState = d.session && d.session !== 'no service'
+        ? `Playback: ${d.session}${d.notificationPosted === true ? ', notification shown' : d.notificationPosted === false ? ', NO notification' : ''}${d.musicActive === true ? ', sound is live' : d.musicActive === false ? ', no sound' : ''}`
+        : `Playback: the player service is not running${d.serviceError ? ` (${d.serviceError})` : ''}`;
       openSheet({
         title: 'Device check',
         body: `<div class="diag-lines">
+            <p>${esc(playState)}</p>
             <p>${esc(upLine)}</p>
             <p>${esc(playLine)}</p>
             <p>${esc(eqLine)}</p>
