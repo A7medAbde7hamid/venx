@@ -278,6 +278,7 @@ async function ingestEntries(entries, { source, kind }) {
       const { head, tail } = await readTagBuffers(file);
       const tags = parseTags(head, tail, file.name);
       const id = `t_${hash(fp + (tags.title || ''))}`;
+      const addedAt = Date.now();
       let artId = null;
       const pic = tags.pictures?.find((p) => p.type === 3) || tags.pictures?.[0];
       if (pic) {
@@ -635,6 +636,13 @@ export async function keepOneOf(group) {
 
 export function favourites() {
   return lib.tracks.filter((t) => t.fav);
+}
+
+// When a file entered the library, which is not the file's own date: he moves
+// audio in from the laptop and the file's date is whatever that file says.
+export function recentlyAdded(limit = 12) {
+  const when = (t) => (typeof t.added === 'number' ? t.added : (typeof t.addedAt === 'number' ? t.addedAt : 0));
+  return lib.tracks.filter((t) => when(t) > 0).sort((a, b) => when(b) - when(a)).slice(0, limit);
 }
 
 export function recentlyPlayed(limit = 12) {

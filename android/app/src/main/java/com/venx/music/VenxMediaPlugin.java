@@ -1056,6 +1056,18 @@ public class VenxMediaPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setSleepTimer(PluginCall call) {
+        try {
+            double endsAt = call.getDouble("endsAt", 0d);
+            if (endsAt <= 0) MediaPlaybackService.cancelSleep();
+            else MediaPlaybackService.setSleepAt((long) endsAt);
+        } catch (Throwable ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void setAutoPlay(PluginCall call) {
         try {
             getContext().getSharedPreferences("venx_prefs", android.content.Context.MODE_PRIVATE).edit()

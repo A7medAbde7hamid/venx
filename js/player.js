@@ -491,12 +491,19 @@ export function cycleRepeat() {
 // ---------- sleep timer ----------
 export function setSleep(minutes) {
   clearInterval(player._sleepTimer);
-  if (!minutes) { player.sleep = null; bus.emit('sleep', null); return; }
+  if (!minutes) {
+    player.sleep = null;
+    import('./native.js').then(({ native }) => native.setSleepTimer(0)).catch(() => {});
+    bus.emit('sleep', null);
+    return;
+  }
   if (minutes === 'track') {
     player.sleep = { mode: 'track' };
   } else {
     player.sleep = { mode: 'time', endsAt: Date.now() + minutes * 60000 };
     setMeta('sleepEndsAt', player.sleep.endsAt).catch(() => {});
+    // the phone keeps the deadline too, so it still fires with the screen off
+    import('./native.js').then(({ native }) => native.setSleepTimer(player.sleep.endsAt)).catch(() => {});
     player._sleepTimer = setInterval(() => {
       if (!player.sleep || player.sleep.mode !== 'time') return;
       const left = player.sleep.endsAt - Date.now();

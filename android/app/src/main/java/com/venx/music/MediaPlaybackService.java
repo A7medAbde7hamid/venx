@@ -22,6 +22,35 @@ public class MediaPlaybackService extends MediaSessionService {
 
     private static MediaPlaybackService instance;
     public static boolean isAlive() { return instance != null; }
+
+    // The sleep timer lives here, not in the page: a WebView's timers are
+    // throttled the moment the screen goes off, which is exactly when a sleep
+    // timer matters.
+    private static android.os.Handler sleepHandler;
+    private static Runnable sleepRunnable;
+
+    public static void setSleepAt(long endsAtMs) {
+        MediaPlaybackService svc = instance;
+        if (svc == null) return;
+        cancelSleep();
+        long delay = Math.max(0, endsAtMs - System.currentTimeMillis());
+        sleepHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        sleepRunnable = () -> {
+            try {
+                if (svc.player != null) { svc.player.pause(); }
+                svc.getSharedPreferences("venx_prefs", MODE_PRIVATE).edit().remove("sleepEndsAt").apply();
+            } catch (Throwable ignored) {}
+        };
+        sleepHandler.postDelayed(sleepRunnable, delay);
+        svc.getSharedPreferences("venx_prefs", MODE_PRIVATE).edit().putLong("sleepEndsAt", endsAtMs).apply();
+    }
+
+    public static void cancelSleep() {
+        try { if (sleepHandler != null && sleepRunnable != null) sleepHandler.removeCallbacks(sleepRunnable); } catch (Throwable ignored) {}
+        sleepRunnable = null;
+        MediaPlaybackService svc = instance;
+        if (svc != null) svc.getSharedPreferences("venx_prefs", MODE_PRIVATE).edit().remove("sleepEndsAt").apply();
+    }
     public static String creationError = null;
     private ExoPlayer player;
     private MediaSession session;
@@ -73,6 +102,16 @@ public class MediaPlaybackService extends MediaSessionService {
             creationError = e.getClass().getSimpleName() + ": " + e.getMessage();
         }
         registerRouteReceiver();
+        try {
+            long endsAt = getSharedPreferences("venx_prefs", MODE_PRIVATE).getLong("sleepEndsAt", 0);
+            if (endsAt > 0) {
+                if (endsAt <= System.currentTimeMillis()) {
+                    getSharedPreferences("venx_prefs", MODE_PRIVATE).edit().remove("sleepEndsAt").apply();
+                } else {
+                    setSleepAt(endsAt);
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void registerRouteReceiver() {
@@ -141,6 +180,10 @@ public class MediaPlaybackService extends MediaSessionService {
                         .build(),
                 true);
         player.setHandleAudioBecomingNoisy(true);
+        // Gapless: an album should not have a hole between tracks. ExoPlayer
+        // already joins MP3 and AAC frames whose files carry the priming
+        // information; this makes sure it never pauses at a media boundary.
+        player.setPauseAtEndOfMediaItems(false);
 
         Intent open = new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);

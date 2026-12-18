@@ -1,6 +1,6 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
-import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, keepOneOf } from './library.js';
+import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, keepOneOf } from './library.js';
 import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
@@ -214,6 +214,7 @@ export async function renderLibrary() {
   const st = stats();
   const view = $('#view');
   const recent = recentlyPlayed(10);
+  const justAdded = recentlyAdded(10);
   const mixList = mixes();
   const counts = {
     all: lib.tracks.length,
@@ -226,6 +227,13 @@ export async function renderLibrary() {
 
   const tabs = [['songs', 'Tracks'], ['albums', 'Albums'], ['artists', 'Artists'], ['genres', 'Genres'], ['folders', 'Folders']];
   const head = `
+    ${justAdded.length ? `<section class="section" style="margin-top:14px">
+      <div class="section-head"><h2 class="section-title">${t('justAdded')}</h2></div>
+      <div class="scroller">${justAdded.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="library">
+        ${artBox(t, 'card-art')}
+        <span class="card-title" dir="auto">${esc(t.title)}</span>
+        <span class="card-sub"><bdi dir="auto">${esc(t.artist)}</bdi></span></button>`).join('')}</div>
+    </section>` : ''}
     ${recent.length ? `<section class="section" style="margin-top:14px">
       <div class="section-head"><h2 class="section-title">${t('recentlyPlayed')}</h2>
         <button class="section-link" data-nav="recent">${t('seeAll')}</button></div>
@@ -922,7 +930,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.79</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.80</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>

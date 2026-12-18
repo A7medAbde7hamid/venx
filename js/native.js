@@ -49,6 +49,11 @@ export const native = {
     plugin().addListener('wifiUpload', (data) => cb(data));
   },
 
+  async setSleepTimer(endsAt) {
+    if (!this.available()) return { ok: false };
+    try { return (await plugin().setSleepTimer({ endsAt: endsAt || 0 })) || { ok: true }; } catch { return { ok: false }; }
+  },
+
   async ensureBluetooth() {
     if (!this.available()) return { granted: false };
     try { return (await plugin().ensureBluetooth()) || { granted: false }; } catch { return { granted: false }; }
