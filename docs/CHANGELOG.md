@@ -15,6 +15,16 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.75
+- Settings renders again: the English cover-job strings had been lost, and a
+  translation that is not a function no longer throws during render.
+- A screen sets its own title before it draws, so a failed screen cannot show the
+  previous screen's name.
+
+## 0.2.74
+- The system back gesture steps back through the app and only closes it at the
+  library home.
+
 ## 0.2.73
 - English is the app's base language: it is the default and the fallback, and the
   Arabic table stays available behind the switch.
