@@ -859,6 +859,7 @@ public class VenxMediaPlugin extends Plugin {
     private Thread wifiThread;
     private volatile boolean wifiRunning = false;
     private int wifiPort = 8123;
+    private String wifiCode = "";
     private final java.util.List<String> wifiReceived = new java.util.ArrayList<>();
 
     @PluginMethod
@@ -867,8 +868,9 @@ public class VenxMediaPlugin extends Plugin {
         new Thread(() -> {
             JSObject ret = new JSObject();
             try {
-                if (wifiRunning) { ret.put("ok", true); ret.put("port", wifiPort); ret.put("url", wifiUrl()); call.resolve(ret); return; }
+                if (wifiRunning) { ret.put("ok", true); ret.put("port", wifiPort); ret.put("url", wifiUrl() + "?c=" + wifiCode); ret.put("code", wifiCode); call.resolve(ret); return; }
                 wifiPort = port;
+                wifiCode = String.valueOf(1000 + new java.util.Random().nextInt(9000));
                 wifiServer = new java.net.ServerSocket(port);
                 wifiServer.setReuseAddress(true);
                 wifiRunning = true;
@@ -877,7 +879,8 @@ public class VenxMediaPlugin extends Plugin {
                 wifiThread.start();
                 ret.put("ok", true);
                 ret.put("port", port);
-                ret.put("url", wifiUrl());
+                ret.put("url", wifiUrl() + "?c=" + wifiCode);
+                ret.put("code", wifiCode);
             } catch (Throwable t) {
                 wifiRunning = false;
                 ret.put("ok", false);
@@ -950,7 +953,12 @@ public class VenxMediaPlugin extends Plugin {
                     length = Integer.parseInt(header.substring(15).trim());
                 }
             }
-            if ("POST".equals(method) && path.startsWith("/upload")) {
+            boolean codeOk = wifiCode.isEmpty() || path.contains("c=" + wifiCode);
+            if ("POST".equals(method) && path.startsWith("/upload") && !codeOk) {
+                byte[] no = "{\"ok\":false,\"error\":\"code\"}".getBytes("UTF-8");
+                out.write(("HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: " + no.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+                out.write(no);
+            } else if ("POST".equals(method) && path.startsWith("/upload")) {
                 String name = "upload.bin";
                 int q = path.indexOf("name=");
                 if (q >= 0) name = java.net.URLDecoder.decode(path.substring(q + 5), "UTF-8");
@@ -979,7 +987,7 @@ public class VenxMediaPlugin extends Plugin {
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + ok.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
                 out.write(ok);
             } else {
-                byte[] page = wifiPage().getBytes("UTF-8");
+                byte[] page = wifiPage(wifiCode).getBytes("UTF-8");
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + page.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
                 out.write(page);
             }
@@ -990,19 +998,19 @@ public class VenxMediaPlugin extends Plugin {
         }
     }
 
-    private String wifiPage() {
+    private String wifiPage(String code) {
         return "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             + "<title>Venx</title><style>body{font-family:system-ui;background:#0b0b0f;color:#eee;display:grid;place-items:center;height:100vh;margin:0}"
             + "#d{border:2px dashed #555;border-radius:18px;padding:56px 40px;text-align:center;max-width:520px}"
             + "h1{font-size:20px;font-weight:600;margin:0 0 8px}p{color:#9a9a9a;font-size:14px;margin:0}"
             + "b{color:#7fd4a0}#l{margin-top:18px;font-size:13px;color:#9a9a9a;white-space:pre-line}</style>"
-            + "<div id=d><h1>Drop music here</h1><p>or click to choose files. Nothing leaves your network.</p><div id=l></div></div>"
-            + "<script>const d=document.getElementById('d'),l=document.getElementById('l');"
+            + "<div id=d><h1>Drop music here</h1><p>or click to choose files. Nothing leaves your network.</p><p style='margin-top:10px;font-size:12px;color:#6f6f6f'>Venx</p><div id=l></div></div>"
+            + "<script>const CODE='" + code + "';const d=document.getElementById('d'),l=document.getElementById('l');"
             + "d.onclick=()=>{const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='audio/*';i.onchange=()=>send(i.files);i.click()};"
             + "d.ondragover=e=>{e.preventDefault();d.style.borderColor='#7fd4a0'};d.ondragleave=()=>d.style.borderColor='#555';"
             + "d.ondrop=e=>{e.preventDefault();d.style.borderColor='#555';send(e.dataTransfer.files)};"
             + "async function send(files){let n=0;for(const f of files){l.textContent='Sending '+f.name+'…';"
-            + "const r=await fetch('/upload?name='+encodeURIComponent(f.name),{method:'POST',body:f});"
+            + "const r=await fetch('/upload?c='+CODE+'&name='+encodeURIComponent(f.name),{method:'POST',body:f});"
             + "if(r.ok){n++;l.textContent=n+' of '+files.length+' sent'}else{l.textContent='Failed: '+f.name}}"
             + "l.textContent='Done. '+n+' file(s) sent.'}</script>";
     }

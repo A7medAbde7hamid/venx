@@ -1053,6 +1053,8 @@ async function boot() {
   };
   takeIncoming();
 
+
+
   // after the library and any first-run import have settled, record what this
   // install holds so the next launch can prove an upgrade kept it
   setTimeout(() => { import('./diag.js').then((d) => d.checkUpgrade()).catch(() => {}); }, 2500);

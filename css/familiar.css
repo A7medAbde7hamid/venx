@@ -1002,3 +1002,8 @@ html[dir="rtl"] .scroller{
 .folder-mosaic.n4{ grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; }
 .folder-mosaic{ display:grid; gap:1px; overflow:hidden; background:var(--bg-2); }
 .folder-mosaic.n1, .folder-single{ display:block; }
+
+/* Wi-Fi transfer: a code and a square big enough to scan from a laptop */
+.wifi-qr{ display:flex; justify-content:center; padding:10px 0 4px; }
+.wifi-qr svg{ width:172px; height:172px; border-radius:12px; background:#fff; padding:8px; }
+.wifi-code{ text-align:center; font-size:14px; letter-spacing:.06em; color:var(--text-dim); margin-top:2px; }

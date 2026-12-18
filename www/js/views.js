@@ -838,7 +838,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.65</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.66</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1612,6 +1612,18 @@ export async function openAutoPlaySheet() {
 }
 
 
+// A QR is the fastest way to get an address from a phone to a laptop; the code
+// below it is for when the camera is not handy.
+function drawQr(host, url) {
+  if (!host || !url || typeof window.qrcode !== 'function') return;
+  try {
+    const qr = window.qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    host.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  } catch { host.innerHTML = ''; }
+}
+
 export async function openWifiSheet() {
   const { native } = await import('./native.js');
   if (!canNative()) { toast(t('wifiUnavailable')); return; }
@@ -1619,7 +1631,9 @@ export async function openWifiSheet() {
   let running = false;
   const body = () => `<div class="bulk-edit">
       <p class="dup-safe" style="margin:0">${esc(t('wifiHint'))}</p>
+      <div class="wifi-qr" id="wifiQr"></div>
       <div class="wifi-url" id="wifiUrl">—</div>
+      <div class="wifi-code" id="wifiCode" hidden></div>
       <div class="wifi-row">
         <button class="btn btn-primary" id="wifiToggle">${esc(t('wifiStart'))}</button>
         <span class="wifi-state" id="wifiState">${esc(t('wifiStopped'))}</span>
@@ -1632,6 +1646,8 @@ export async function openWifiSheet() {
     body: body(),
     onMount: (host) => {
       const urlEl = host.querySelector('#wifiUrl');
+      const codeEl = host.querySelector('#wifiCode');
+      const qrEl = host.querySelector('#wifiQr');
       const stateEl = host.querySelector('#wifiState');
       const btn = host.querySelector('#wifiToggle');
       const countEl = host.querySelector('#wifiCount');
@@ -1655,6 +1671,8 @@ export async function openWifiSheet() {
           btn.textContent = t('wifiStart');
           stateEl.textContent = t('wifiStopped');
           urlEl.textContent = '—';
+          if (codeEl) codeEl.hidden = true;
+          if (qrEl) qrEl.innerHTML = '';
           return;
         }
         const res = await native.startWifiTransfer(8123);
@@ -1663,6 +1681,8 @@ export async function openWifiSheet() {
         btn.textContent = t('wifiStop');
         stateEl.textContent = t('wifiRunning');
         urlEl.textContent = res.url || '—';
+        if (res.code && codeEl) { codeEl.hidden = false; codeEl.textContent = `${t('wifiCode')}: ${res.code}`; }
+        drawQr(qrEl, res.url || '');
       });
     },
     // leaving the screen stops the server: it must never serve quietly
