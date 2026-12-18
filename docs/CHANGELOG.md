@@ -15,6 +15,14 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.57
+- The cover job looks up untagged files by their folder name, since that is
+  usually the artist, and skips generic folders like Download or Telegram.
+
+## 0.2.56
+- Cover fill is a background job over the whole library: progress, resume after
+  the app closes, a pause while music plays, and a battery guard.
+
 ## 0.2.55
 - A name longer than its column is cut with an ellipsis in the shared card, so
   artists and folders behave identically.
