@@ -105,6 +105,7 @@ export async function loadLibrary() {
     return [...by.entries()].map(([folder, n]) => ({ folder, n })).sort((a, b) => b.n - a.n);
   })();
   lib.sources = sources;
+  const pendingHay = [];
   lib.byId = new Map(tracks.map((t) => [t.id, t]));
   fpIndex.clear();
   for (const t of tracks) fpIndex.set(t.fp, t.id);
@@ -113,7 +114,15 @@ export async function loadLibrary() {
   for (const t of tracks) {
     const key = albumKeyOf(t);
     if (t.albumKey !== key) t.albumKey = key;
+    // the search index is derived too, and it changed when Arabic normalisation
+    // arrived: an older library carries a stale index, so rebuild it once
+    if (t.hayV !== 2) {
+      t.hay = normaliseArabic(`${t.title} ${t.artist} ${t.album} ${t.folder || ''}`);
+      t.hayV = 2;
+      pendingHay.push(t);
+    }
   }
+  if (pendingHay.length) saveTracks(pendingHay.splice(0)).catch(() => {});
   lib.loaded = true;
   bus.emit('library', lib);
   return lib;
@@ -632,13 +641,29 @@ export function recentlyPlayed(limit = 12) {
   return lib.tracks.filter((t) => t.playedAt).sort((a, b) => b.playedAt - a.playedAt).slice(0, limit);
 }
 
+// One normaliser, used on both sides. Arabic is written several ways: the same
+// name with a hamza or without, with a yaa or an alef maqsura, with a taa
+// marbuta or a haa, with or without diacritics and tatweel. A person types the
+// name they say, not the spelling the file happens to carry.
+export function normaliseArabic(input) {
+  return String(input || '')
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')   // diacritics
+    .replace(/\u0640/g, '')                                    // tatweel
+    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')      // alef forms -> alef
+    .replace(/\u0649/g, '\u064A')                             // alef maqsura -> yaa
+    .replace(/\u0629/g, '\u0647')                             // taa marbuta -> haa
+    .replace(/[\u0624]/g, '\u0648')                           // waw with hamza -> waw
+    .replace(/[\u0626]/g, '\u064A');                          // yaa with hamza -> yaa
+}
+
 export function search(query, limit = 60) {
-  const q = query.trim().toLowerCase();
+  const q = normaliseArabic(query).trim();
   if (!q) return [];
   const tokens = q.split(/\s+/).filter(Boolean);
   const scored = [];
   for (const t of lib.tracks) {
-    const hay = t.hay || `${t.title} ${t.artist} ${t.album}`.toLowerCase();
+    const hay = t.hay || normaliseArabic(`${t.title} ${t.artist} ${t.album}`);
     let score = 0;
     let ok = true;
     for (const tok of tokens) {
@@ -647,8 +672,8 @@ export function search(query, limit = 60) {
       score += at === 0 ? 6 : 2;
     }
     if (!ok) continue;
-    if ((t.title || '').toLowerCase().startsWith(q)) score += 8;
-    if ((t.artist || '').toLowerCase().startsWith(q)) score += 4;
+    if (normaliseArabic(t.title).startsWith(q)) score += 8;
+    if (normaliseArabic(t.artist).startsWith(q)) score += 4;
     score += Math.min(3, (t.playCount || 0) / 4);
     scored.push([score, t]);
   }
@@ -734,6 +759,30 @@ export async function addToPlaylist(playlistId, trackIds) {
 }
 
 // ---------- native (Android) import ----------
+// Walk what he already granted and add only what is new. Nothing is removed and
+// nothing he edited is touched: a file that has moved is reported, not deleted,
+// because the library is his and a refresh is not a cleanup.
+export async function refreshLibrary() {
+  const before = lib.tracks.length;
+  const missing = [];
+  for (const src of lib.sources.slice()) {
+    try {
+      if (src.kind === 'native') { await importNativeLibrary(); continue; }
+      if (src.kind !== 'dir' || !src.handle) continue;
+      const found = [];
+      await walkDirectory(src.handle, '', found, 0);
+      await ingestEntries(found, { source: src, kind: 'dir' });
+      const here = new Set(found.map((f) => f.relPath));
+      for (const t of lib.tracks) {
+        if (t.sourceId === src.id && t.relPath && !here.has(t.relPath)) missing.push(t.relPath);
+      }
+    } catch { /* a folder that is no longer readable is skipped, not fatal */ }
+  }
+  await loadLibrary();
+  bus.emit('library', lib);
+  return { added: Math.max(0, lib.tracks.length - before), missing };
+}
+
 export async function importNativeLibrary() {
   const info = await native.requestPermission();
   if (!info.ok) {
@@ -916,7 +965,8 @@ export async function updateTrackInfo(trackIds, patch, { wholeAlbum = false } = 
     t.albumArtist = t.albumArtist && t.album ? t.albumArtist : (t.artist || 'Unknown artist');
     t.artistKey = (t.artist || '').toLowerCase();
     t.albumKey = albumKeyOf(t);
-    t.hay = `${t.title} ${t.artist} ${t.album} ${t.folder || ''}`.toLowerCase();
+    t.hay = normaliseArabic(`${t.title} ${t.artist} ${t.album} ${t.folder || ''}`);
+    t.hayV = 2;
     touched.push(t);
   }
   await saveTracks(touched);

@@ -780,6 +780,10 @@ export async function renderSettings() {
           <span class="set-row-text"><b>${t('analyseAudio')}</b><span id="loudProgress">${esc(loudLine(s))}</span></span>
           <span class="switch ${s.analyseRunning ? 'is-on' : ''}"></span>
         </button>
+        <button class="set-row" data-act="refresh-library">
+          <svg class="ico"><use href="#i-library"/></svg>
+          <span class="set-row-text"><b>${t('refreshLib')}</b><span>${t('refreshLibHint')}</span></span>
+        </button>
         <button class="set-row" data-act="fetch-covers">
           <svg class="ico"><use href="#i-note"/></svg>
           <span class="set-row-text"><b>${t('coverJobStart')}</b><span id="coverProgress">${esc(coverLine())}</span></span>
@@ -838,7 +842,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.69</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.70</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>

@@ -658,6 +658,16 @@ async function handleAction(act, el) {
       }).catch(() => {});
       break;
     }
+    case 'refresh-library': {
+      toast(t('refreshLib'), 2000);
+      const { refreshLibrary } = await import('./library.js');
+      const res = await refreshLibrary();
+      await render();
+      toast(res.added ? t('refreshAdded')(res.added) : t('refreshAdded')(0), 4000);
+      if (res.missing?.length) toast(t('refreshMissing')(res.missing.length), 5000);
+      import('./diag.js').then((d) => d.log('refresh', res)).catch(() => {});
+      break;
+    }
     case 'fetch-covers': {
       const job = await import('./coverjob.js');
       if (job.coverJobRunning()) { job.pauseCoverJob(); toast(t('coverJobPaused')); await render(); break; }
