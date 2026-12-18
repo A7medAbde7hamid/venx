@@ -1,0 +1,18 @@
+import puppeteer from 'puppeteer-core';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+const errs = [];
+page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+await page.goto(process.argv[2], { waitUntil: 'networkidle2', timeout: 40000 });
+await page.waitForSelector('.track', { timeout: 20000 });
+await wait(900);
+await page.evaluate(() => { location.hash = '#/settings'; });
+await wait(1000);
+await page.evaluate(() => [...document.querySelectorAll('[data-act]')].find(r => r.dataset.act === 'diagnostics')?.click());
+await wait(900);
+const lines = await page.evaluate(() => [...document.querySelectorAll('.diag-lines p')].map(p => p.textContent));
+await page.screenshot({ path: '/tmp/s_devcheck.png' });
+console.log(JSON.stringify({ lines, errs }, null, 1));
+await browser.close();
