@@ -15,6 +15,10 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.93
+- The action toast is wide enough for its whole sentence: "Added to the queue"
+  reads in full next to "Add to playlist", nothing truncated.
+
 ## 0.2.92
 - Device check now reports how long the library took to load on the phone, with
   the size it loaded, so "does it feel slow" has a number instead of an opinion.

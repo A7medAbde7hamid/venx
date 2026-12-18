@@ -1147,6 +1147,11 @@ html[dir="rtl"] .scroller{
 }
 .pl-card{ min-width:0; }
 
-/* a toast with an action must stay one line, or the words stack awkwardly */
-#toast .toast-msg{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:62vw; }
-#toast{ padding:12px 16px; }
+/* a toast with an action stays on one line and the whole sentence reads: the
+   message is never cut, the action never shrinks */
+#toast{
+  padding:12px 16px; max-width:min(92vw, 420px);
+  display:flex; align-items:center; justify-content:center; gap:12px;
+}
+#toast .toast-msg{ white-space:nowrap; overflow:visible; text-overflow:clip; max-width:none; font-size:13px; }
+#toast .toast-act{ flex:0 0 auto; }
