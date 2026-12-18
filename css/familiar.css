@@ -1100,3 +1100,10 @@ html[dir="rtl"] .scroller{
 }
 .sel-count{ text-align:center; font-size:12px; color:var(--muted); }
 .sel-foot .btn{ font-size:13px; white-space:nowrap; height:36px; }
+
+/* a toast that offers one way back */
+#toast{ display:flex; align-items:center; gap:12px; }
+.toast-act{
+  background:none; border:none; color:var(--accent); font-size:13px; font-weight:600;
+  padding:4px 2px; text-transform:none;
+}

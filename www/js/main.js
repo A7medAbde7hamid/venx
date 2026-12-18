@@ -2,7 +2,7 @@
 import { openDB, getSettings, setSettings, db } from './db.js';
 import { lib, loadLibrary, importDirectory, importFiles, importNativeLibrary, backfillArt, resolveUrl, toggleFavourite, recordPlay, requestAccess, permissionState, stats, listPlaylists, createPlaylist, clearLibrary, forgetSource } from './library.js';
 import { player, initPlayer, setQueue, playIndex, toggle, next, prev, seekFraction, seekTo, setVolume, toggleMute, setRate, setSleep, stopSleep, toggleShuffle, cycleRepeat, restoreQueue } from './player.js';
-import { $, $$, bus, toast, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
+import { $, $$, bus, toast, toastAction, openSheet, closeSheet, isSheetOpen, colorsFromUrl, applyAccent, applyTint, artUrl, ensureArt, hydrateArt, fmtTime, escapeHtml as esc, haptic } from './ui.js';
 import * as V from './views.js';
 import { refreshLyrics, onTime as lyricsTick, openLyricsSheet } from './lyrics-ui.js';
 import { openLyricsPage, closeLyricsPage, lyricsPageOpen, lyricsTick as pageTick } from './lyrics-page.js';
@@ -207,12 +207,28 @@ async function renderSidebarPlaylists() {
 }
 
 // ---------- now playing ----------
+// Tapping the lock screen card or the widget asks for the player itself, from a
+// cold start or from a running app.
+window.__venxOpenPlayer = async () => {
+  try {
+    if (!player.current) {
+      const { restoreQueue } = await import('./player.js');
+      const { lib } = await import('./library.js');
+      await restoreQueue(lib.byId);
+    }
+  } catch { /* nothing to restore */ }
+  if (player.current) openNP();
+};
+
 function openNP() {
   if (!player.current) return;
   const np = $('#np');
   if (np.getAttribute('aria-hidden') === 'false') return;
   np.setAttribute('aria-hidden', 'false');
   document.body.classList.add('no-scroll');
+  // the screen can be opened long after the track event fired (from the card,
+  // for instance), so it paints what is playing now rather than waiting.
+  if (player.current) import('./views.js').then((m) => m.updateNowPlaying(player.current)).catch(() => {});
   const from = $('#pbArt').getBoundingClientRect();
   const to = $('#npArt').getBoundingClientRect();
   if (from.width && to.width) {
@@ -483,11 +499,15 @@ function wire() {
         const ids = [...V.viewState.selected];
         const yes = await V.confirmSheet(t('tRemoveTracks'), tf('tRemoveTracksAsk', { n: ids.length }));
         if (yes) {
-          const { removeTrack } = await import('./library.js');
-          for (const id of ids) await removeTrack(id);
+          const { removeTracks, restoreTracks } = await import('./library.js');
+          const removed = await removeTracks(ids);
           V.viewState.selectMode = false; V.viewState.selected.clear(); V.renderSelectBar();
           await render();
-          toast(tf('tRemovedCount', { n: ids.length }));
+          toastAction(tf('tRemovedCount', { n: removed.length }), t('undo'), async () => {
+            const n = await restoreTracks(removed);
+            await render();
+            toast(tf('tRestoredCount', { n }));
+          });
         }
       }
       return;
@@ -1135,6 +1155,11 @@ async function boot() {
   applyStatic();
   await applyTheme();
   await loadLibrary();
+  // came up from the lock screen card or the widget: show the player, whatever
+  // tab was open last time.
+  native.takeOpenRequest?.().then((open) => {
+    if (open === 'player') setTimeout(() => window.__venxOpenPlayer?.(), 250);
+  }).catch(() => {});
   initPlayer({ resolve: (t) => resolveUrl(t) });
   try { const { resumeSleepAfterBackground } = await import('./player.js'); await resumeSleepAfterBackground(); } catch { /* no stored timer */ }
 

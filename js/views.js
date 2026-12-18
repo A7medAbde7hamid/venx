@@ -2,7 +2,7 @@
 // delegated in main.js so a re-render never leaves stale listeners behind.
 import { lib, albums, artists, splitArtists, mergeArtists, folders, sortedTracks, favourites, recentlyPlayed, recentlyAdded, search, stats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl, duplicateGroups, keepOneOf } from './library.js';
 import { player, setQueue, position, duration, setVolume } from './player.js';
-import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt, bus } from './ui.js';
+import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, toastAction, ensureArt, bus } from './ui.js';
 import { getSettings, setSettings } from './db.js';
 import { t, tf } from './i18n.js';
 import { lib as libState } from './library.js';
@@ -960,7 +960,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.87</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.88</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1477,8 +1477,15 @@ export function openPlaylistMenu(p) {
         } else {
           const yes = await confirmSheet(t('playlistDelete'), tf('playlistDeleteAsk', { name: p.name }));
           if (!yes) return;
+          const gone = { ...p, trackIds: p.trackIds.slice() };
           await deletePlaylist(p.id);
           location.hash = '#/library';
+          toastAction(tf('tPlaylistDeleted', { name: gone.name }), t('undo'), async () => {
+            const { db } = await import('./db.js');
+            await db.put('playlists', gone);
+            toast(tf('tPlaylistRestored', { name: gone.name }));
+            await renderLibrary();
+          });
         }
         closeSheet();
       });

@@ -222,6 +222,25 @@ export function toast(msg, ms = 2200) {
   toastTimer = setTimeout(() => t.classList.remove('is-on'), ms);
 }
 
+// A toast with one way back. Used where an action is worth doing quickly but
+// not worth losing sleep over: the offer expires with the toast.
+export function toastAction(msg, label, onAct, ms = 6000) {
+  const el = $('#toast');
+  if (!el) return;
+  el.innerHTML = `<span class="toast-msg"></span><button class="toast-act" type="button"></button>`;
+  el.querySelector('.toast-msg').textContent = msg;
+  const btn = el.querySelector('.toast-act');
+  btn.textContent = label;
+  btn.addEventListener('click', () => {
+    el.classList.remove('is-on');
+    clearTimeout(toastTimer);
+    onAct();
+  });
+  el.classList.add('is-on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('is-on'), ms);
+}
+
 // ---------- bottom sheet ----------
 let sheetOnClose = null;
 let sheetCloseTimer = null;

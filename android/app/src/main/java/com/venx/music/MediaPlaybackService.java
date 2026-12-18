@@ -191,7 +191,10 @@ public class MediaPlaybackService extends MediaSessionService {
         // information; this makes sure it never pauses at a media boundary.
         player.setPauseAtEndOfMediaItems(false);
 
+        // Tapping the card means "show me the player", not "show me the tab I
+        // left open last".
         Intent open = new Intent(this, MainActivity.class)
+                .putExtra("venx.open", "player")
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent contentIntent = PendingIntent.getActivity(
                 this, 0, open,

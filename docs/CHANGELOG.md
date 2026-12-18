@@ -15,6 +15,13 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.88
+- Undo for removing tracks from the library and for deleting a playlist. The
+  library removal keeps the whole record - tags, cover reference, play counts -
+  so undo writes the same objects back rather than re-importing from the phone.
+- The lock screen card and the widget open the player itself, cold start or
+  running app, instead of the tab that was open last.
+
 ## 0.2.87
 - Queue edits now go through one path and land on the phone's own player.
   "Play next" and the album menu used to change only the app's list, so the

@@ -208,6 +208,10 @@ export const native = {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().setPlaylist({ items, startIndex, position }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }
   },
+  async takeOpenRequest() {
+    if (!this.available()) return null;
+    try { const r = await plugin().takeOpenRequest(); return r?.open || null; } catch { return null; }
+  },
   async moveQueueItem(from, to) {
     if (!this.available()) return { ok: false, error: 'web' };
     try { return await plugin().moveQueueItem({ from, to }); } catch (e) { return { ok: false, error: String(e?.message || e) }; }

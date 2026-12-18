@@ -594,6 +594,14 @@ public class VenxMediaPlugin extends Plugin {
         });
     }
 
+    // Asked once at boot: did the app come up from the card or the widget?
+    @PluginMethod
+    public void takeOpenRequest(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("open", MainActivity.takeOpen());
+        call.resolve(ret);
+    }
+
     // Queue edits happen on the phone's own player, not by re-sending the whole
     // list. Re-sending restarts the current track; moving one item does not.
     @PluginMethod

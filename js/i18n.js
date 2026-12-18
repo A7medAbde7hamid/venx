@@ -576,3 +576,15 @@ Object.assign(STR.ar, {
   tRemoveTracksAsk: 'تشيل {n} من المكتبة؟ الملفات هتفضل على التليفون، Venx بس هينساها.',
   tRemovedCount: 'اتشال {n}',
 });
+
+Object.assign(STR.en, { undo: 'Undo', tRestoredCount: 'Put {n} back' });
+Object.assign(STR.ar, { undo: 'رجّع', tRestoredCount: 'رجّع {n}' });
+
+Object.assign(STR.en, {
+  tPlaylistDeleted: 'Deleted "{name}"',
+  tPlaylistRestored: '"{name}" is back',
+});
+Object.assign(STR.ar, {
+  tPlaylistDeleted: 'اتمسحت "{name}"',
+  tPlaylistRestored: '"{name}" رجعت',
+});

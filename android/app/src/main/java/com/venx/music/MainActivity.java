@@ -11,6 +11,10 @@ public class MainActivity extends BridgeActivity {
     // from Telegram - waits here until the web layer picks it up.
     static volatile String pendingUri = null;
     static volatile String pendingName = null;
+    // The lock screen card and the widget ask for the player itself, not for
+    // whatever tab was open last. The request waits here until the web layer
+    // takes it, so it works on a cold start and on a running app alike.
+    static volatile String pendingOpen = null;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -24,6 +28,24 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         capture(intent);
+        if (pendingOpen != null) pushOpen();
+    }
+
+    // A running app gets told at once; a cold start is picked up by the web
+    // layer asking for the request when it boots.
+    private void pushOpen() {
+        try {
+            if (bridge != null && bridge.getWebView() != null) {
+                bridge.getWebView().evaluateJavascript(
+                        "(function(){try{if(window.__venxOpenPlayer)window.__venxOpenPlayer();}catch(e){}})()", null);
+            }
+        } catch (Throwable ignored) { /* the web layer will ask instead */ }
+    }
+
+    static String takeOpen() {
+        String v = pendingOpen;
+        pendingOpen = null;
+        return v;
     }
 
     // Back is the app's own to decide. The web layer answers whether it used the
@@ -52,6 +74,8 @@ public class MainActivity extends BridgeActivity {
 
     private void capture(Intent intent) {
         if (intent == null) return;
+        String open = intent.getStringExtra("venx.open");
+        if (open != null) pendingOpen = open;
         String action = intent.getAction();
         Uri data = intent.getData();
         if (Intent.ACTION_SEND.equals(action)) {

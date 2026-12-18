@@ -719,6 +719,37 @@ export async function removeTrack(trackId) {
   bus.emit('library', lib);
 }
 
+// Removal keeps the entire track record, so putting it back is a write of the
+// same object: tags, cover reference, play counts, everything the rescan would
+// have lost.
+export async function removeTracks(ids) {
+  const removed = (ids || []).map((id) => lib.byId.get(id)).filter(Boolean);
+  if (!removed.length) return [];
+  const gone = new Set(removed.map((t) => t.id));
+  for (const t of removed) {
+    await db.del('tracks', t.id);
+    lib.byId.delete(t.id);
+    if (t.fp) fpIndex.delete(t.fp);
+  }
+  lib.tracks = lib.tracks.filter((x) => !gone.has(x.id));
+  bus.emit('library', lib);
+  return removed;
+}
+
+export async function restoreTracks(tracks) {
+  const back = (tracks || []).filter(Boolean);
+  if (!back.length) return 0;
+  await db.bulkPut('tracks', back);
+  for (const t of back) {
+    lib.byId.set(t.id, t);
+    if (t.fp) fpIndex.set(t.fp, t.id);
+  }
+  const have = new Set(lib.tracks.map((x) => x.id));
+  lib.tracks = lib.tracks.concat(back.filter((t) => !have.has(t.id)));
+  bus.emit('library', lib);
+  return back.length;
+}
+
 export async function forgetSource(sourceId) {
   const ids = lib.tracks.filter((t) => t.sourceId === sourceId).map((t) => t.id);
   for (const id of ids) await db.del('tracks', id);

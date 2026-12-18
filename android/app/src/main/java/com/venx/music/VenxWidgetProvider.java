@@ -113,7 +113,9 @@ public class VenxWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.widget_shuffle, pending(context, ACTION_SHUFFLE, 4));
         views.setOnClickPendingIntent(R.id.widget_repeat, pending(context, ACTION_REPEAT, 5));
 
-        Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent open = new Intent(context, MainActivity.class)
+                .putExtra("venx.open", "player")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent openPi = PendingIntent.getActivity(context, 0, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         views.setOnClickPendingIntent(R.id.widget_art, openPi);
@@ -125,6 +127,7 @@ public class VenxWidgetProvider extends AppWidgetProvider {
     private static void openApp(Context context) {
         try {
             Intent open = new Intent(context, MainActivity.class)
+                    .putExtra("venx.open", "player")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             context.startActivity(open);
         } catch (Throwable ignored) { /* nothing more to do */ }
