@@ -250,7 +250,7 @@ export async function renderLibrary() {
       ${artBox(g.artId, 'track-art')}
       <span class="track-meta"><span class="track-name" dir="auto">${esc(g.genre)}</span>
         <span class="track-sub">${fmtCount(g.tracks.length, 'track')}</span></span>
-      <span class="track-end"><svg class="ico" style="width:16px;height:16px;opacity:.5"><use href="#i-chevron-right"/></svg></span>
+      <span class="track-end"><svg class="ico chev" style="width:16px;height:16px;opacity:.5"><use href="#i-chevron-right"/></svg></span>
     </div>`).join('')}</div>`;
     hydrateArt(view);
     return;
@@ -267,7 +267,7 @@ export async function renderLibrary() {
       ${artCell(f)}
       <span class="track-meta"><span class="track-name" dir="auto">${esc(f.name === '(root)' ? t('rootFolder') : f.name)}</span>
         <span class="track-sub" dir="auto">${f.parent ? `${esc(f.parent)} · ` : ''}${fmtCount(f.tracks.length, 'track')}</span></span>
-      <span class="track-end"><svg class="ico" style="width:16px;height:16px;opacity:.5"><use href="#i-chevron-right"/></svg></span>
+      <span class="track-end"><svg class="ico chev" style="width:16px;height:16px;opacity:.5"><use href="#i-chevron-right"/></svg></span>
     </div>`).join('')}</div>`;
     hydrateArt(view);
     return;
@@ -686,7 +686,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.24</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.25</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1175,7 +1175,7 @@ export function openCleanupSheet() {
             <b dir="auto">${esc(g.name)}</b>
             <span>${fmtCount(g.tracks.length, 'track')} · ${g.untagged} without a name</span>
           </span>
-          <svg class="ico"><use href="#i-chevron-right"/></svg>
+          <svg class="ico chev"><use href="#i-chevron-right"/></svg>
         </button>`).join('')}
       </div>`,
     onMount: (body) => {

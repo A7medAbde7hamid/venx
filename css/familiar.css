@@ -723,3 +723,6 @@ body[data-playing="false"] #np .np-bg{ animation:none !important; }
 .folder-mosaic.n3{ grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; }
 .folder-mosaic.n3 i:first-child{ grid-row:span 2; }
 .folder-mosaic i{ background-size:cover; background-position:center; background-color:var(--bg-2); }
+
+/* a disclosure chevron points the way the screen moves, not the way English does */
+html[dir="rtl"] .chev{ transform:scaleX(-1); }
