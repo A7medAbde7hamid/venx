@@ -15,6 +15,14 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.55
+- A name longer than its column is cut with an ellipsis in the shared card, so
+  artists and folders behave identically.
+
+## 0.2.54
+- Folders use the artist card: picture on top, name and count underneath, no
+  scrim, same grid and spacing as Artists.
+
 ## 0.2.53
 - One entry per credited artist: the credit is split on the separators files
   actually use, a track belongs to each name it credits, and a manual merge
