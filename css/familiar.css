@@ -901,3 +901,13 @@ html[dir="rtl"] .scroller{
 /* breathing room under the header and above the tab bar on every grid */
 .grid-albums{ padding-top:10px; padding-bottom:8px; }
 #view{ padding-bottom:calc(var(--tab-h) + var(--safe-b) + 26px); }
+
+
+/* a name longer than its column is cut with an ellipsis, never allowed to spill
+   into the next tile - this is the shared card rule, so artists and folders
+   behave the same */
+.card{ display:flex; flex-direction:column; min-width:0; }
+.card-title, .card-sub{
+  display:block; max-width:100%; min-width:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
