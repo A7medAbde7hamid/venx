@@ -582,10 +582,15 @@ async function handleAction(act, el) {
       const playState = d.session && d.session !== 'no service'
         ? `Playback: ${d.session}${d.notificationPosted === true ? ', notification shown' : d.notificationPosted === false ? ', NO notification' : ''}${d.musicActive === true ? ', sound is live' : d.musicActive === false ? ', no sound' : ''}`
         : `Playback: the player service is not running${d.serviceError ? ` (${d.serviceError})` : ''}`;
+      const self = sum.self;
+      const selfLine = self.last
+        ? `Self check: ${self.count} recorded, last was ${self.last.reason === 'launch' ? 'at launch' : 'on return to the app'} - session ${self.last.session}, notification ${self.last.notification === true ? 'posted' : self.last.notification === false ? 'MISSING' : 'unknown'}, sound ${self.last.musicActive === true ? 'live' : self.last.musicActive === false ? 'silent' : 'unknown'}`
+        : 'Self check: nothing recorded yet on this install';
       openSheet({
         title: 'Device check',
         body: `<div class="diag-lines">
             <p>${esc(playState)}</p>
+            <p>${esc(selfLine)}</p>
             <p>${esc(upLine)}</p>
             <p>${esc(playLine)}</p>
             <p>${esc(eqLine)}</p>
@@ -599,6 +604,26 @@ async function handleAction(act, el) {
     }
     default: break;
   }
+}
+
+// ---------- the app checks itself ----------
+// Runs on launch and on every return to the foreground, and writes what the
+// phone reports about playback. Nobody has to open a screen for this to be true.
+async function runSelfCheck(reason) {
+  if (!native.available()) return;
+  try {
+    const d = await native.diagnostics();
+    const { position } = await import('./player.js');
+    const diag = await import('./diag.js');
+    diag.selfCheck(reason, {
+      session: d.session || (d.available ? 'unknown' : 'unavailable'),
+      notification: d.notificationPosted,
+      musicActive: d.musicActive,
+      serviceError: d.serviceError || null,
+      playing: !!player.playing,
+      pos: Math.round((position() || 0) * 10) / 10,
+    });
+  } catch { /* a failed self-check must never break the app */ }
 }
 
 // ---------- player wiring ----------
@@ -744,6 +769,8 @@ async function boot() {
   // after the library and any first-run import have settled, record what this
   // install holds so the next launch can prove an upgrade kept it
   setTimeout(() => { import('./diag.js').then((d) => d.checkUpgrade()).catch(() => {}); }, 2500);
+  setTimeout(() => runSelfCheck('launch'), 3500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) runSelfCheck('resume'); });
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('sw', e));

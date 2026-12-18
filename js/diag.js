@@ -99,6 +99,23 @@ export function playbackSummary() {
   };
 }
 
+// ---------- self check ----------
+// Facts the phone can confirm on its own: is the media session real, is our
+// notification actually posted, is sound live. Recorded on launch and every
+// time the app comes back to the foreground, so "did playback survive" is
+// answered by the app rather than by a person taking a screenshot.
+export function selfCheck(reason, facts = {}) {
+  log('selfcheck', { reason, ...facts });
+}
+
+export function selfCheckSummary() {
+  const list = entries('selfcheck');
+  const launch = list.find((e) => e.reason === 'launch') || null;
+  const resume = list.filter((e) => e.reason === 'resume').slice(-1)[0] || null;
+  const bad = list.filter((e) => e.session === 'no service' || e.notification === false);
+  return { count: list.length, launch, resume, last: list.slice(-1)[0] || null, problems: bad.length };
+}
+
 // ---------- equaliser ----------
 export function equalizer(result) {
   log('eq', { ok: !!result?.ok, error: result?.error || null, session: result?.session ?? null, bands: result?.bands ?? null });
@@ -116,5 +133,6 @@ export function summary() {
   const upgrade = entries('upgrade').slice(-1)[0] || null;
   const play = playbackSummary();
   const eq = eqSummary();
-  return { upgrade, play, eq, total: read().length };
+  const self = selfCheckSummary();
+  return { upgrade, play, eq, self, total: read().length };
 }
