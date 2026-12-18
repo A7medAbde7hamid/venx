@@ -76,6 +76,7 @@ export const DEFAULTS = {
   accentFromArt: false,
   npMotion: true,
   lang: 'ar',              // ar | en
+  autoPlay: { wired: false, bluetooth: false },  // start on connect: off by default
   normalise: true,         // even out loudness between tracks
   hideCalls: true,         // keep phone call recordings out of the library           // a slow drift on the player while a track plays
   volume: 1,

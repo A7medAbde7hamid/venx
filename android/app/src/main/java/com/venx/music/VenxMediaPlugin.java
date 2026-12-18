@@ -740,6 +740,220 @@ public class VenxMediaPlugin extends Plugin {
     // Hand a file to the rest of the phone through the share sheet. The WebView
     // download path is unreliable on Android and fails silently, which is the
     // worst way to fail when the user believes they just made a backup.
+
+    // Headphones or a car kit appearing is a moment the app can act on: some
+    // people want music to start, most do not want it starting at a desk. The
+    // app only reports what was plugged in; the decision lives in settings.
+    private android.media.AudioDeviceCallback deviceCallback;
+
+
+    // ---------- Wi-Fi transfer ----------
+    // A tiny HTTP server on the local network: the phone shows an address, the
+    // computer opens it and drops files in. Nothing leaves the network, there is
+    // no account, and it stops when the person leaves the screen or says stop.
+    private java.net.ServerSocket wifiServer;
+    private Thread wifiThread;
+    private volatile boolean wifiRunning = false;
+    private int wifiPort = 8123;
+    private final java.util.List<String> wifiReceived = new java.util.ArrayList<>();
+
+    @PluginMethod
+    public void startWifiTransfer(PluginCall call) {
+        final int port = call.getInt("port", 8123);
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            try {
+                if (wifiRunning) { ret.put("ok", true); ret.put("port", wifiPort); ret.put("url", wifiUrl()); call.resolve(ret); return; }
+                wifiPort = port;
+                wifiServer = new java.net.ServerSocket(port);
+                wifiServer.setReuseAddress(true);
+                wifiRunning = true;
+                wifiThread = new Thread(this::serveLoop, "venx-wifi");
+                wifiThread.setDaemon(true);
+                wifiThread.start();
+                ret.put("ok", true);
+                ret.put("port", port);
+                ret.put("url", wifiUrl());
+            } catch (Throwable t) {
+                wifiRunning = false;
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+            }
+            call.resolve(ret);
+        }).start();
+    }
+
+    @PluginMethod
+    public void stopWifiTransfer(PluginCall call) {
+        stopWifi();
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    private void stopWifi() {
+        wifiRunning = false;
+        try { if (wifiServer != null) wifiServer.close(); } catch (Throwable ignored) {}
+        wifiServer = null;
+    }
+
+    private String wifiUrl() {
+        try {
+            java.util.Enumeration<java.net.NetworkInterface> ifs = java.net.NetworkInterface.getNetworkInterfaces();
+            while (ifs.hasMoreElements()) {
+                java.net.NetworkInterface ni = ifs.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    java.net.InetAddress a = addrs.nextElement();
+                    if (a instanceof java.net.Inet4Address && !a.isLoopbackAddress()) {
+                        return "http://" + a.getHostAddress() + ":" + wifiPort + "/";
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return "http://127.0.0.1:" + wifiPort + "/";
+    }
+
+    private void serveLoop() {
+        while (wifiRunning && wifiServer != null) {
+            try {
+                java.net.Socket s = wifiServer.accept();
+                new Thread(() -> handleWifi(s), "venx-wifi-req").start();
+            } catch (Throwable t) {
+                if (wifiRunning) { /* keep serving unless stopped */ }
+                break;
+            }
+        }
+    }
+
+    private void handleWifi(java.net.Socket socket) {
+        try {
+            socket.setSoTimeout(30000);
+            java.io.InputStream in = socket.getInputStream();
+            java.io.OutputStream out = socket.getOutputStream();
+            java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(in, "UTF-8"));
+            String requestLine = reader.readLine();
+            if (requestLine == null) { socket.close(); return; }
+            String[] parts = requestLine.split(" ");
+            String method = parts.length > 0 ? parts[0] : "GET";
+            String path = parts.length > 1 ? parts[1] : "/";
+            int length = 0;
+            String header;
+            while ((header = reader.readLine()) != null && !header.isEmpty()) {
+                String lower = header.toLowerCase();
+                if (lower.startsWith("content-length:")) {
+                    length = Integer.parseInt(header.substring(15).trim());
+                }
+            }
+            if ("POST".equals(method) && path.startsWith("/upload")) {
+                String name = "upload.bin";
+                int q = path.indexOf("name=");
+                if (q >= 0) name = java.net.URLDecoder.decode(path.substring(q + 5), "UTF-8");
+                name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+                if (!name.matches("(?i).*\\.(mp3|m4a|aac|flac|ogg|wav|opus)$")) name = name + ".mp3";
+                java.io.File dir = new java.io.File(getContext().getFilesDir(), "wifi-inbox");
+                if (!dir.exists()) dir.mkdirs();
+                java.io.File target = new java.io.File(dir, System.currentTimeMillis() + "-" + name);
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(target);
+                byte[] buf = new byte[64 * 1024];
+                int remaining = length;
+                while (remaining > 0) {
+                    int read = in.read(buf, 0, Math.min(buf.length, remaining));
+                    if (read < 0) break;
+                    fos.write(buf, 0, read);
+                    remaining -= read;
+                }
+                fos.close();
+                synchronized (wifiReceived) { wifiReceived.add(target.getAbsolutePath()); }
+                JSObject ev = new JSObject();
+                ev.put("path", target.getAbsolutePath());
+                ev.put("name", name);
+                ev.put("size", target.length());
+                notifyListeners("wifiUpload", ev);
+                byte[] ok = "{\"ok\":true}".getBytes("UTF-8");
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + ok.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+                out.write(ok);
+            } else {
+                byte[] page = wifiPage().getBytes("UTF-8");
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + page.length + "\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));
+                out.write(page);
+            }
+            out.flush();
+            socket.close();
+        } catch (Throwable ignored) {
+            try { socket.close(); } catch (Throwable ignored2) {}
+        }
+    }
+
+    private String wifiPage() {
+        return "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            + "<title>Venx</title><style>body{font-family:system-ui;background:#0b0b0f;color:#eee;display:grid;place-items:center;height:100vh;margin:0}"
+            + "#d{border:2px dashed #555;border-radius:18px;padding:56px 40px;text-align:center;max-width:520px}"
+            + "h1{font-size:20px;font-weight:600;margin:0 0 8px}p{color:#9a9a9a;font-size:14px;margin:0}"
+            + "b{color:#7fd4a0}#l{margin-top:18px;font-size:13px;color:#9a9a9a;white-space:pre-line}</style>"
+            + "<div id=d><h1>Drop music here</h1><p>or click to choose files. Nothing leaves your network.</p><div id=l></div></div>"
+            + "<script>const d=document.getElementById('d'),l=document.getElementById('l');"
+            + "d.onclick=()=>{const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='audio/*';i.onchange=()=>send(i.files);i.click()};"
+            + "d.ondragover=e=>{e.preventDefault();d.style.borderColor='#7fd4a0'};d.ondragleave=()=>d.style.borderColor='#555';"
+            + "d.ondrop=e=>{e.preventDefault();d.style.borderColor='#555';send(e.dataTransfer.files)};"
+            + "async function send(files){let n=0;for(const f of files){l.textContent='Sending '+f.name+'…';"
+            + "const r=await fetch('/upload?name='+encodeURIComponent(f.name),{method:'POST',body:f});"
+            + "if(r.ok){n++;l.textContent=n+' of '+files.length+' sent'}else{l.textContent='Failed: '+f.name}}"
+            + "l.textContent='Done. '+n+' file(s) sent.'}</script>";
+    }
+
+    @PluginMethod
+    public void watchAudioDevices(PluginCall call) {
+        onMain(() -> {
+            try {
+                if (deviceCallback == null) {
+                    android.media.AudioManager am =
+                            (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+                    deviceCallback = new android.media.AudioDeviceCallback() {
+                        @Override
+                        public void onAudioDevicesAdded(android.media.AudioDeviceInfo[] added) {
+                            for (android.media.AudioDeviceInfo d : added) {
+                                JSObject ev = new JSObject();
+                                ev.put("kind", deviceKind(d));
+                                ev.put("name", String.valueOf(d.getProductName()));
+                                ev.put("added", true);
+                                notifyListeners("audioDevice", ev);
+                            }
+                        }
+                        @Override
+                        public void onAudioDevicesRemoved(android.media.AudioDeviceInfo[] removed) {
+                            for (android.media.AudioDeviceInfo d : removed) {
+                                JSObject ev = new JSObject();
+                                ev.put("kind", deviceKind(d));
+                                ev.put("added", false);
+                                notifyListeners("audioDevice", ev);
+                            }
+                        }
+                    };
+                    am.registerAudioDeviceCallback(deviceCallback, handler);
+                }
+                call.resolve(new JSObject());
+            } catch (Throwable t) {
+                call.reject(String.valueOf(t.getMessage()));
+            }
+        });
+    }
+
+    private static String deviceKind(android.media.AudioDeviceInfo d) {
+        switch (d.getType()) {
+            case android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+            case android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET:
+            case android.media.AudioDeviceInfo.TYPE_USB_HEADSET:
+                return "wired";
+            case android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+            case android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
+                return "bluetooth";
+            default:
+                return "other";
+        }
+    }
+
     @PluginMethod
     public void shareFile(PluginCall call) {
         final String name = call.getString("name", "venx-file");

@@ -24,6 +24,31 @@ export const native = {
     }
   },
 
+  async startWifiTransfer(port = 8123) {
+    if (!this.available()) return { ok: false, error: 'Not running on Android' };
+    try { return (await plugin().startWifiTransfer({ port })) || { ok: false }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
+  async stopWifiTransfer() {
+    if (!this.available()) return { ok: false };
+    try { return (await plugin().stopWifiTransfer()) || { ok: true }; } catch { return { ok: false }; }
+  },
+
+  onWifiUpload(cb) {
+    if (!this.available()) return;
+    plugin().addListener('wifiUpload', (data) => cb(data));
+  },
+
+  async watchAudioDevices() {
+    if (!this.available()) return { ok: false, error: 'Not running on Android' };
+    try { await plugin().watchAudioDevices(); return { ok: true }; } catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  },
+
+  onAudioDevice(cb) {
+    if (!this.available()) return;
+    plugin().addListener('audioDevice', (data) => cb(data));
+  },
+
   async shareFile({ name, data, base64, mime, title }) {
     if (!this.available()) return { ok: false, error: 'Not running on Android' };
     try {

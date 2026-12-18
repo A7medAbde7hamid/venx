@@ -636,6 +636,14 @@ export async function renderPlaylist(id) {
 }
 
 // ---------- settings ----------
+function autoPlaySummary(s) {
+  const ap = s.autoPlay || {};
+  const on = [];
+  if (ap.wired) on.push(t('autoPlayWired'));
+  if (ap.bluetooth) on.push(t('autoPlayBluetooth'));
+  return on.length ? on.join(' · ') : t('autoPlayOff');
+}
+
 function loudLine() {
   const measured = (libState.tracks || []).filter((x) => typeof x.loudDb === 'number').length;
   const total = (libState.tracks || []).length;
@@ -688,6 +696,15 @@ export async function renderSettings() {
           <svg class="ico"><use href="#i-palette"/></svg>
           <span class="set-row-text"><b>${t('accentArt')}</b><span>${t('accentArtHint')}</span></span>
           <span class="switch ${s.accentFromArt ? 'is-on' : ''}"></span>
+        </button>
+        <button class="set-row" data-act="wifi-transfer">
+          <svg class="ico"><use href="#i-folder-plus"/></svg>
+          <span class="set-row-text"><b>${t('wifiTitle')}</b><span>${t('wifiHint')}</span></span>
+        </button>
+        <button class="set-row" data-act="autoplay">
+          <svg class="ico"><use href="#i-volume"/></svg>
+          <span class="set-row-text"><b>${t('autoPlay')}</b><span>${t('autoPlayHint')}</span></span>
+          <span class="set-row-end">${autoPlaySummary(s)}</span>
         </button>
         <button class="set-row" data-act="duplicates">
           <svg class="ico"><use href="#i-note"/></svg>
@@ -770,7 +787,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.47</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.48</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1507,5 +1524,91 @@ export async function openDuplicatesSheet() {
         bus.emit('library', null);
       });
     },
+  });
+}
+
+
+export async function openAutoPlaySheet() {
+  const st = await getSettings();
+  const ap = st.autoPlay || { wired: false, bluetooth: false };
+  const row = (k, label) => `<button class="set-row" data-ap="${k}">
+      <span class="set-row-text"><b>${esc(label)}</b></span>
+      <span class="switch ${ap[k] ? 'is-on' : ''}"></span>
+    </button>`;
+  openSheet({
+    title: t('autoPlay'),
+    body: `<p class="dup-safe">${esc(t('autoPlayHint'))}</p>
+      ${row('wired', t('autoPlayWired'))}
+      ${row('bluetooth', t('autoPlayBluetooth'))}`,
+    onMount: (host) => {
+      host.addEventListener('click', async (ev) => {
+        const b = ev.target.closest('[data-ap]');
+        if (!b) return;
+        const k = b.dataset.ap;
+        const cur = (await getSettings()).autoPlay || { wired: false, bluetooth: false };
+        const next = { ...cur, [k]: !cur[k] };
+        await setSettings({ autoPlay: next });
+        b.querySelector('.switch')?.classList.toggle('is-on', next[k]);
+      });
+    },
+  });
+}
+
+
+export async function openWifiSheet() {
+  const { native } = await import('./native.js');
+  if (!native.available()) { toast(t('wifiUnavailable')); return; }
+  let received = 0;
+  let running = false;
+  const body = () => `<div class="bulk-edit">
+      <p class="dup-safe" style="margin:0">${esc(t('wifiHint'))}</p>
+      <div class="wifi-url" id="wifiUrl">—</div>
+      <div class="wifi-row">
+        <button class="btn btn-primary" id="wifiToggle">${esc(t('wifiStart'))}</button>
+        <span class="wifi-state" id="wifiState">${esc(t('wifiStopped'))}</span>
+      </div>
+      <p class="dup-safe" style="margin:0">${esc(t('wifiNote'))}</p>
+      <p class="dup-safe" id="wifiCount" style="margin:0"></p>
+    </div>`;
+  openSheet({
+    title: t('wifiTitle'),
+    body: body(),
+    onMount: (host) => {
+      const urlEl = host.querySelector('#wifiUrl');
+      const stateEl = host.querySelector('#wifiState');
+      const btn = host.querySelector('#wifiToggle');
+      const countEl = host.querySelector('#wifiCount');
+      native.onWifiUpload(async (ev) => {
+        received += 1;
+        countEl.textContent = t('wifiReceived')(received);
+        try {
+          const src = window.Capacitor?.convertFileSrc ? window.Capacitor.convertFileSrc(ev.path) : ev.path;
+          const res = await fetch(src);
+          const blob = await res.blob();
+          const file = new File([blob], ev.name || 'upload.mp3', { type: blob.type || 'audio/mpeg' });
+          const { importFiles } = await import('./library.js');
+          await importFiles([file], { label: 'Wi-Fi' });
+          toast(t('wifiReceived')(received), 2500);
+        } catch { /* a failed import leaves the file on disk, nothing half-written */ }
+      });
+      btn.addEventListener('click', async () => {
+        if (running) {
+          await native.stopWifiTransfer();
+          running = false;
+          btn.textContent = t('wifiStart');
+          stateEl.textContent = t('wifiStopped');
+          urlEl.textContent = '—';
+          return;
+        }
+        const res = await native.startWifiTransfer(8123);
+        if (!res?.ok) { urlEl.textContent = res?.error || '—'; return; }
+        running = true;
+        btn.textContent = t('wifiStop');
+        stateEl.textContent = t('wifiRunning');
+        urlEl.textContent = res.url || '—';
+      });
+    },
+    // leaving the screen stops the server: it must never serve quietly
+    onClose: () => { if (running) native.stopWifiTransfer(); },
   });
 }

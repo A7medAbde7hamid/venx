@@ -552,6 +552,8 @@ async function handleAction(act, el) {
       await render();
       break;
     }
+    case 'wifi-transfer': { await V.openWifiSheet(); break; }
+    case 'autoplay': { await V.openAutoPlaySheet(); break; }
     case 'duplicates': { await V.openDuplicatesSheet(); break; }
     case 'backup': {
       const { exportLibrary } = await import('./library.js');
@@ -929,6 +931,20 @@ async function boot() {
     resumeIfUnfinished().catch(() => {});
   } catch { /* a background job must never block startup */ }
   document.documentElement.classList.toggle('native', native.available());
+  // A connected device is a hint, not a command: play only if he chose this kind.
+  try {
+    await native.watchAudioDevices();
+    native.onAudioDevice(async (ev) => {
+      if (!ev?.added) return;
+      const st = await getSettings();
+      const want = st.autoPlay?.[ev.kind];
+      if (!want) return;
+      const { player, play } = await import('./player.js');
+      if (player.playing) return;
+      if (!player.current && !(player.queue || []).length) return;   // nothing to resume
+      play();
+    });
+  } catch { /* a missing device event is not a reason to fail startup */ }
   await openDB();
   await initLang();
   applyStatic();
