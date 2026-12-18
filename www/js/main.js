@@ -875,6 +875,9 @@ function wirePlayer() {
     if (p.phase === 'scan' && p.found > 200) toast(`Found ${p.found} files…`, 1500);
   });
   bus.on('permission', (s) => { if (s === 'granted') toast(t('tReconnected')); });
+  bus.on('track', (tr) => {
+    import('./library.js').then((m) => m.setMixContext?.(tr?.id || null)).catch(() => {});
+  });
 }
 
 // ---------- demo ----------

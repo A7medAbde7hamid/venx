@@ -741,7 +741,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.39</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.40</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -926,6 +926,7 @@ export function openTrackMenu(track) {
       <button class="opt" data-sheet-act="fav"><svg class="ico"><use href="#${inFav ? 'i-heart-fill' : 'i-heart'}"/></svg>${inFav ? 'Remove from favourites' : 'Add to favourites'}</button>
       <button class="opt" data-sheet-act="edit"><svg class="ico"><use href="#i-spark"/></svg>Edit info &amp; cover</button>
       <button class="opt" data-sheet-act="lyrics"><svg class="ico"><use href="#i-note"/></svg>Lyrics &amp; timing</button>
+      <button class="opt" data-sheet-act="story"><svg class="ico"><use href="#i-share"/></svg>${t('shareStory')}</button>
       <button class="opt" data-sheet-act="queue-next"><svg class="ico"><use href="#i-queue"/></svg>Play next</button>
       <button class="opt" data-sheet-act="add-playlist"><svg class="ico"><use href="#i-plus"/></svg>Add to playlist</button>
       <button class="opt" data-sheet-act="go-album"><svg class="ico"><use href="#i-disc"/></svg>Go to album</button>
@@ -943,6 +944,12 @@ export function openTrackMenu(track) {
           const { openLyricsSheet } = await import('./lyrics-ui.js');
           if (player.current?.id !== track.id) { const list = V_list(); const i = list.findIndex((t) => t.id === track.id); await (await import('./player.js')).setQueue(list, i < 0 ? 0 : i, 'Library'); }
           openLyricsSheet();
+        }
+        if (act === 'story') {
+          const { shareStory } = await import('./story.js');
+          toast(t('shareStory') + '…', 2500);
+          const res = await shareStory(track);
+          toast(res?.ok === false ? t('shareStoryFail') : t('shareStoryDone'), 3000);
         }
         if (act === 'queue-next') { player.queue.splice(player.index + 1, 0, track); toast(t('tPlayingNext')); }
         if (act === 'add-playlist') openAddToPlaylist([track.id]);

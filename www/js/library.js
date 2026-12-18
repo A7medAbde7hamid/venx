@@ -408,14 +408,30 @@ export function albums() {
 // ---------- mixes ----------
 // Built only from what the phone already knows: how often something was played,
 // when it was added, when it was last heard. No metadata, no network.
+// Mixes are built from what he actually does, and each one says what it is.
+// Play counts are the only real signal this app has, so the most-played mix is
+// weighted by them and nothing pretends to be a taste model.
+let currentTrackId = null;
+export function setMixContext(trackId) { currentTrackId = trackId || null; }
+
 export function mixes() {
   const now = Date.now();
   const day = Math.floor(now / 86400000);
+  const week = 7 * 86400000;
   const out = [];
 
-  const played = lib.tracks.filter((t) => t.playCount > 0).sort((a, b) => b.playCount - a.playCount);
+  const played = lib.tracks
+    .filter((t) => (t.playCount || 0) >= 2)
+    .sort((a, b) => (b.playCount - a.playCount) || ((b.playedAt || 0) - (a.playedAt || 0)));
   if (played.length >= 3) {
     out.push({ id: 'repeat', title: t('mixRepeat'), sub: t('mixRepeatSub'), tracks: played.slice(0, 40), artId: played[0].artId });
+  }
+
+  const fresh = lib.tracks
+    .filter((t) => t.added && now - t.added < week)
+    .sort((a, b) => (b.added || 0) - (a.added || 0));
+  if (fresh.length >= 3) {
+    out.push({ id: 'new', title: t('mixNewWeek'), sub: t('mixNewWeekSub'), tracks: fresh.slice(0, 40), artId: fresh[0].artId });
   }
 
   const forgotten = lib.tracks
@@ -425,20 +441,28 @@ export function mixes() {
     out.push({ id: 'forgotten', title: t('mixForgotten'), sub: t('mixForgottenSub'), tracks: forgotten.slice(0, 40), artId: forgotten[0].artId });
   }
 
-  const added = lib.tracks.slice().sort((a, b) => (b.added || 0) - (a.added || 0));
-  if (added.length >= 5) {
-    out.push({ id: 'new', title: t('mixRecent'), sub: t('mixRecentSub'), tracks: added.slice(0, 40), artId: added[0].artId });
+  // Similar to whatever is playing: same artist, then same album, never the
+  // track itself and never the same list twice.
+  const cur = currentTrackId ? lib.byId.get(currentTrackId) : null;
+  if (cur) {
+    const same = lib.tracks.filter((x) => x.id !== cur.id && (
+      (cur.artistKey && x.artistKey === cur.artistKey) || (cur.albumKey && x.albumKey === cur.albumKey)
+    ));
+    if (same.length >= 3) {
+      out.push({ id: 'similar', title: t('mixSimilar'), sub: t('mixSimilarSub')(cur.artist || cur.album || ''), tracks: same.slice(0, 40), artId: same[0].artId });
+    }
   }
 
   if (lib.tracks.length >= 12) {
     const shuffled = lib.tracks
-      .map((t) => ({ t, r: hash(`${t.id}:${day}`) }))
+      .map((x) => ({ t: x, r: hash(`${x.id}:${day}`) }))
       .sort((a, b) => a.r - b.r)
       .map((x) => x.t);
     out.push({ id: 'daily', title: t('mixShuffle'), sub: t('mixShuffleSub'), tracks: shuffled.slice(0, 50), artId: shuffled[0].artId });
   }
   return out;
 }
+
 
 export function artists() {
   const map = new Map();
