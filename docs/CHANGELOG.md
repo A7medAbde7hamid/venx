@@ -15,6 +15,10 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.76
+- Tabs keep their own place, and a second tap on the active tab returns to that
+  tab's home; the Library tab owns folders, artists, albums, genres and playlists.
+
 ## 0.2.75
 - Settings renders again: the English cover-job strings had been lost, and a
   translation that is not a function no longer throws during render.
