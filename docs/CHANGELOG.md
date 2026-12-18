@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.30
+- Device check no longer touches the player off the main thread: the service
+  publishes plain state fields and the screen reads those. The crash on opening
+  Device check is fixed at the source, not wrapped.
+- Gapless is measured: the service records the gap between one track ending and
+  the next starting, and Device check prints it in milliseconds.
+
+## 0.2.29 - 0.2.26
+- Equaliser reports the session, whether it is native, and the levels the phone
+  actually holds; presets made audible on phone speakers.
+- Media service started as well as bound, so it survives the screen locking.
+- Media button receiver declared; notification permission reported.
+- Open catalog: Internet Archive search and full-track download.
+- Direct link download into the library.
+
 ## Unreleased
 - Catalog search with 30-second previews, labelled preview-only.
 - Download a direct link, and download full tracks from Internet Archive.

@@ -24,6 +24,20 @@ Verification today depends on a person opening Device check. Needs a self-check
 that runs on launch and records: service started, session active, notification
 posted, audio focus held, playback survived background, crash log readable.
 
+## P1 — Device check crashed on open (fixed in 0.2.30, unverified)
+
+`diagnostics()` read the ExoPlayer instance from the Capacitor plugin thread,
+which throws `IllegalStateException: Player is accessed on the wrong thread`.
+The service now keeps the facts in plain fields written on the main thread, and
+the plugin never touches the player from anywhere else. Audited all fifteen
+player call sites in the plugin.
+
+## P2 — Volume normalisation (not started)
+
+Needs a measured loudness per file. A tag-based approach would do nothing for a
+largely untagged library, so it waits for a native decode pass that writes the
+measured level onto each track.
+
 ## P2 — Untagged files read as "1", "2", "3" (fixed in code, unverified on a device)
 
 A one-off pass rewrites a title that is only a number to "Folder · number"
