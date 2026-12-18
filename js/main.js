@@ -933,6 +933,7 @@ async function handleAction(act, el) {
       break;
     }
     case 'new-smart': { await V.openSmartSheet(); break; }
+    case 'lookup-info': { await V.openLookupSheet(); break; }
     case 'new-playlist': {
       const name = await V.askName(t('newPlaylist'), '', t('playlistName'));
       if (name) {

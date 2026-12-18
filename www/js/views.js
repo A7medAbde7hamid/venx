@@ -964,6 +964,8 @@ export async function renderSettings() {
           <span class="set-row-text"><b>${t('analyseAudio')}</b><span id="loudProgress">${esc(loudLine(s))}</span></span>
           <span class="switch ${s.analyseRunning ? 'is-on' : ''}"></span>
         </button>
+        <button class="set-row" data-act="lookup-info"><svg class="ico"><use href="#i-search"/></svg>
+          <span class="set-row-text"><b>${t('lookupInfo')}</b><span>${t('lookupHint')}</span></span></button>
         <button class="set-row" data-act="fill-tags">
           <svg class="ico"><use href="#i-note"/></svg>
           <span class="set-row-text"><b>${t('fillTags')}</b><span>${t('fillTagsHint')}</span></span>
@@ -1047,7 +1049,7 @@ export async function renderSettings() {
     <div class="set-group" id="g-about"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.96</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.97</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1399,6 +1401,58 @@ export function openSmartSheet() {
         closeSheet();
         toast(t('tSmartCreated'));
         renderLibrary();
+      });
+    },
+  });
+}
+
+
+// Missing or weak info, looked up and written into blanks only. Same preview
+// then apply shape as filling tags from file names, and the same undo.
+export async function openLookupSheet() {
+  const { needsInfo, lookup, patchFor } = await import('./meta.js');
+  const weak = lib.tracks.filter(needsInfo);
+  if (!weak.length) { toast(t('lookupNone')); return; }
+  openSheet({
+    title: t('lookupInfo'),
+    body: `<p class="dup-safe">${esc(tf('lookupCount', { n: weak.length }))}</p>
+      <p class="dup-safe">${t('lookupSafety')}</p>
+      <div class="name-actions"><button class="btn btn-ghost" data-lookup-cancel>${t('cancel')}</button>
+      <button class="btn btn-primary" data-lookup-go>${tf('lookupGo', { n: Math.min(20, weak.length) })}</button></div>
+      <p class="dup-safe" id="lookupProgress" style="padding:8px 0 0"></p>`,
+    onMount: (body) => {
+      body.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-lookup-cancel]')) { closeSheet(); return; }
+        if (!e.target.closest('[data-lookup-go]')) return;
+        const go = body.querySelector('[data-lookup-go]');
+        go.disabled = true;
+        const progress = body.querySelector('#lookupProgress');
+        const batch = weak.slice(0, 20);
+        const proposals = [];
+        for (let i = 0; i < batch.length; i++) {
+          const tr = batch[i];
+          progress.textContent = tf('lookupProgress', { i: i + 1, n: batch.length });
+          try {
+            const found = await lookup(tr);
+            const patch = patchFor(tr, found);
+            if (patch) proposals.push({ id: tr.id, patch });
+          } catch { /* a failed lookup is not a failed run */ }
+        }
+        if (!proposals.length) {
+          progress.textContent = t('lookupNothing');
+          go.disabled = false;
+          return;
+        }
+        const { applyTagFills } = await import('./library.js');
+        const n = await applyTagFills(proposals);
+        closeSheet();
+        toastAction(tf('lookupDone', { n }), t('undo'), async () => {
+          const { undoTags } = await import('./library.js');
+          const back = await undoTags();
+          await renderLibrary();
+          toast(tf('tRestoredCount', { n: back }));
+        });
+        await renderLibrary();
       });
     },
   });

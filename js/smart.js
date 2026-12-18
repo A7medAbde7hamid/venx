@@ -40,7 +40,7 @@ export function describe(rules) {
   if (r.yearMin != null && r.yearMax != null) bits.push(`${r.yearMin}-${r.yearMax}`);
   else if (r.yearMin != null) bits.push(`${t('ruleYearFrom')} ${r.yearMin}`);
   else if (r.yearMax != null) bits.push(`${t('ruleYearTo')} ${r.yearMax}`);
-  if (r.minPlays != null) bits.push(`${t('rulePlays')} ≥ ${r.minPlays}`);
+  if (r.minPlays != null) bits.push(`${t('rulePlays')} ${r.minPlays}`);
   if (r.addedWithinDays != null) bits.push(`${t('ruleAdded')} ≤ ${r.addedWithinDays} ${t('days')}`);
   if (r.favOnly) bits.push(t('ruleFav'));
   return bits.length ? bits.join(' · ') : t('ruleEverything');

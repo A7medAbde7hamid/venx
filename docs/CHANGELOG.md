@@ -15,6 +15,14 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.97
+- Look up missing info: title, artist, album and year for tracks that are
+  missing them, from the same iTunes source the covers use. Only blank fields
+  are written, a filename-looking title counts as blank, the folder a file sits
+  in decides between covers of the same song, and one Undo restores every value.
+- Smart playlist cards show the whole name and the rules read "Played at least 3"
+  rather than "Played at least >= 3".
+
 ## 0.2.96
 - Smart playlists: rules instead of a list of ids (genre, year from and to,
   minimum plays, added in the last N days, favourites only). The list is worked

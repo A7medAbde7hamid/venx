@@ -670,3 +670,29 @@ Object.assign(STR.ar, {
   tSmartCreated: 'القائمة الذكية اتعملت',
   days: 'يوم',
 });
+
+Object.assign(STR.en, {
+  lookupInfo: 'Look up missing info',
+  lookupHint: 'Title, artist, album and year for tracks that are missing them',
+  lookupCount: '{n} tracks have a missing title, artist, album or year',
+  lookupSafety: 'Only blank fields are written. Anything you typed is left alone, and one Undo puts every value back.',
+  lookupGo: 'Look up the first {n}',
+  lookupProgress: 'Looking up {i} of {n}',
+  lookupNothing: 'Nothing found for these. Try again later or edit one by hand.',
+  lookupNone: 'Every track already has its title, artist, album and year',
+  lookupDone: 'Filled in {n} tracks',
+});
+Object.assign(STR.ar, {
+  lookupInfo: 'دوّر على الناقص',
+  lookupHint: 'الاسم والفنان والألبوم والسنة للأغاني اللي ناقصاها',
+  lookupCount: '{n} أغنية ناقصها اسم أو فنان أو ألبوم أو سنة',
+  lookupSafety: 'بيكتب في الخانات الفاضية بس. اللي كتبته بإيدك مش هيتغير، وزرار رجّع واحد بيرجع كل حاجة.',
+  lookupGo: 'دوّر على أول {n}',
+  lookupProgress: 'بيدوّر على {i} من {n}',
+  lookupNothing: 'مفيش نتيجة ليهم. جرب تاني بعدين أو ظبطها بإيدك.',
+  lookupNone: 'كل الأغاني عندها اسم وفنان وألبوم وسنة',
+  lookupDone: 'اتظبطت {n} أغنية',
+});
+
+Object.assign(STR.en, { lookupCountOne: '1 track is missing its title, artist, album or year' });
+Object.assign(STR.ar, { lookupCountOne: 'أغنية واحدة ناقصها اسم أو فنان أو ألبوم أو سنة' });
