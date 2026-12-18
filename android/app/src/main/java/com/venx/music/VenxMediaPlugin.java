@@ -109,6 +109,15 @@ public class VenxMediaPlugin extends Plugin {
 
     @Override
     protected void handleRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == 4711 && pendingBt != null) {
+            boolean ok = grantResults.length > 0
+                    && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            JSObject bt = new JSObject();
+            bt.put("granted", ok);
+            pendingBt.resolve(bt);
+            pendingBt = null;
+            return;
+        }
         if (requestCode != REQ_PERMISSIONS || permissionCall == null) return;
         JSObject ret = new JSObject();
         boolean granted = hasAudioPermission();
@@ -1021,6 +1030,29 @@ public class VenxMediaPlugin extends Plugin {
             + "const r=await fetch('/upload?c='+CODE+'&name='+encodeURIComponent(f.name),{method:'POST',body:f});"
             + "if(r.ok){n++;l.textContent=n+' of '+files.length+' sent'}else{l.textContent='Failed: '+f.name}}"
             + "l.textContent='Done. '+n+' file(s) sent.'}</script>";
+    }
+
+    private PluginCall pendingBt;
+
+    @PluginMethod
+    public void ensureBluetooth(PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 31) { ret.put("granted", true); call.resolve(ret); return; }
+            if (getContext().checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                ret.put("granted", true);
+                call.resolve(ret);
+                return;
+            }
+            if (getActivity() == null) { ret.put("granted", false); call.resolve(ret); return; }
+            pendingBt = call;
+            androidx.core.app.ActivityCompat.requestPermissions(getActivity(),
+                    new String[]{android.Manifest.permission.BLUETOOTH_CONNECT}, 4711);
+        } catch (Throwable t) {
+            ret.put("granted", false);
+            call.resolve(ret);
+        }
     }
 
     @PluginMethod

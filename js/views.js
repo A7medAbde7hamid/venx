@@ -838,7 +838,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.67</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.68</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1588,15 +1588,15 @@ export async function openDuplicatesSheet() {
 export async function openAutoPlaySheet() {
   const st = await getSettings();
   const ap = st.autoPlay || { wired: false, bluetooth: false };
-  const row = (k, label) => `<button class="set-row" data-ap="${k}">
-      <span class="set-row-text"><b>${esc(label)}</b></span>
+  const row = (k, label, sub = '') => `<button class="set-row" data-ap="${k}">
+      <span class="set-row-text"><b>${esc(label)}</b>${sub ? `<span data-ap-note="${k}">${esc(sub)}</span>` : ''}</span>
       <span class="switch ${ap[k] ? 'is-on' : ''}"></span>
     </button>`;
   openSheet({
     title: t('autoPlay'),
     body: `<p class="dup-safe">${esc(t('autoPlayHint'))}</p>
       ${row('wired', t('autoPlayWired'))}
-      ${row('bluetooth', t('autoPlayBluetooth'))}`,
+      ${row('bluetooth', t('autoPlayBluetooth'), t('autoPlayBtWhy'))}`,
     onMount: (host) => {
       host.addEventListener('click', async (ev) => {
         const b = ev.target.closest('[data-ap]');
@@ -1604,6 +1604,13 @@ export async function openAutoPlaySheet() {
         const k = b.dataset.ap;
         const cur = (await getSettings()).autoPlay || { wired: false, bluetooth: false };
         const next = { ...cur, [k]: !cur[k] };
+        if (k === 'bluetooth' && next[k]) {
+          // the prompt arrives with the switch, so the reason is obvious
+          const res = await native.ensureBluetooth().catch(() => ({ granted: false }));
+          const note = b.querySelector('[data-ap-note="bluetooth"]');
+          if (!res?.granted && note) note.textContent = t('autoPlayBtLimited');
+          if (res?.granted && note) note.textContent = t('autoPlayBtWhy');
+        }
         await setSettings({ autoPlay: next });
         native.setAutoPlay(next).catch(() => {});
         b.querySelector('.switch')?.classList.toggle('is-on', next[k]);
