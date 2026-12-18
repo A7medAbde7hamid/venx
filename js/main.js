@@ -327,31 +327,7 @@ function wire() {
   });
   $('#npClose').addEventListener('click', closeNP);
   $('#pbMain').addEventListener('click', openNP);
-  $('#npQueueBtn').addEventListener('click', V.openQueue);
-  $('#npLyricsBtn').addEventListener('click', () => {
-    const np = $('#np');
-    const open = np.classList.toggle('show-lyrics');
-    $('#npLyricsBtn').classList.toggle('is-on', open);
-    if (open) {
-      refreshLyrics(player.current);
-      setTimeout(() => $('#npLyrics')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 120);
-    }
-  });
-  $('#pbQueue').addEventListener('click', V.openQueue);
-  $('#npPlay').addEventListener('click', toggle);
-  $('#pbPlay').addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
-  $('#npNext').addEventListener('click', () => next());
-  $('#pbNext').addEventListener('click', (e) => { e.stopPropagation(); next(); });
-  $('#npPrev').addEventListener('click', () => prev());
-  $('#pbPrev').addEventListener('click', (e) => { e.stopPropagation(); prev(); });
-  $('#npShuffle').addEventListener('click', toggleShuffle);
-  $('#pbShuffle').addEventListener('click', toggleShuffle);
-  $('#npRepeat').addEventListener('click', cycleRepeat);
-  $('#pbRepeat').addEventListener('click', cycleRepeat);
-  $('#npSpeedBtn').addEventListener('click', V.openSpeedSheet);
-  $('#npSleepBtn').addEventListener('click', V.openSleepSheet);
-  $('#npVolumeBtn').addEventListener('click', () => $('#npVolumeBtn').classList.toggle('is-open'));
-  $('#pbVolBtn').addEventListener('click', toggleMute);
+  $('#npMore').addEventListener('click', () => V.openNpMoreSheet());
   $('#npLike').addEventListener('click', async () => { if (player.current) { await toggleFavourite(player.current.id); V.syncButtons(); V.renderPlayerBar(); } });
   $('#pbLike').addEventListener('click', async () => { if (player.current) { await toggleFavourite(player.current.id); V.syncButtons(); V.renderPlayerBar(); } });
 
@@ -382,7 +358,6 @@ function wire() {
       el.style.setProperty('--p', `${el.value}%`);
     });
   };
-  volHandler($('#npVol'));
   volHandler($('#pbVol'));
 
   $('#filePicker').addEventListener('change', async (e) => {
@@ -606,7 +581,7 @@ function wirePlayer() {
   bus.on('state', () => { V.syncButtons(); V.renderPlayerBar(); if (V.viewState.vlist) V.viewState.vlist.draw(true); });
   bus.on('time', ({ t, d }) => { V.updateTimes(t, d); lyricsTick(t); });
   bus.on('volume', (v) => {
-    ['#pbVol', '#npVol'].forEach((sel) => {
+    ['#pbVol'].forEach((sel) => {
       const el = $(sel);
       if (el && document.activeElement !== el) { el.value = String(Math.round(v * 100)); el.style.setProperty('--p', `${v * 100}%`); }
     });
@@ -715,6 +690,22 @@ async function boot() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('sw', e));
   }
+
+  // every script error goes into the same crash file the Device check reads
+  const recordCrash = (kind, detail) => {
+    const text = `${kind}: ${detail}`;
+    import('./diag.js').then((d) => d.log('crash', { text })).catch(() => {});
+    native.appendCrash(text);
+  };
+  window.addEventListener('error', (e) => {
+    const where = e.filename ? ` at ${e.filename}:${e.lineno}:${e.colno}` : '';
+    const stack = e.error?.stack ? `\n${String(e.error.stack).slice(0, 1200)}` : '';
+    recordCrash('error', `${e.message}${where}${stack}`);
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const r = e.reason;
+    recordCrash('promise', r?.stack ? String(r.stack).slice(0, 1500) : String(r));
+  });
 
   window.__venx = { lib, player, V, setQueue, render };
 }

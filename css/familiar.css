@@ -54,7 +54,7 @@
 .track.is-playing .track-name{ color:var(--accent); font-weight:500; }
 
 /* ---------- now playing: centred and plain ---------- */
-.np-bg{ display:none; }
+.np-bg{ display:block; }
 .np-veil{ background:var(--bg); }
 .np-head{ padding-top:calc(var(--safe-t) + 6px); }
 .np-head-mid .eyebrow{ display:block; font-size:10.5px; letter-spacing:.1em; }
@@ -436,3 +436,81 @@ body:has(.az-rail) .track-end{ margin-right:16px; }
 }
 .filter-chip.is-on{ color:var(--accent); border-color:var(--accent); }
 .empty .btn{ width:auto; min-width:0; padding:0 20px; white-space:nowrap; }
+.filter-chip i{ font-style:normal; margin-left:6px; font-size:11.5px; opacity:.65; font-variant-numeric:tabular-nums; }
+
+/* ================= now playing, rebuilt to Samsung Music's structure ================= */
+#np{ background:#0a0a0e; }
+#np .np-bg{
+  inset:-15%;
+  background-size:cover; background-position:center;
+  filter:blur(52px) saturate(1.5) brightness(.5);
+  transform:scale(1.25); opacity:1;
+  transition:opacity .6s var(--ease-soft), background-image .3s linear;
+}
+#np .np-veil{
+  background:linear-gradient(180deg, rgba(6,6,9,.5) 0%, rgba(6,6,9,.42) 45%, rgba(6,6,9,.88) 100%);
+}
+.np-head{
+  display:grid; grid-template-columns:46px 1fr 46px; align-items:center;
+  padding:8px 10px 0; gap:4px;
+}
+.np-head-mid{ display:flex; flex-direction:column; align-items:center; gap:2px; min-width:0; }
+.np-from{ font-size:10.5px; color:var(--muted); letter-spacing:0; }
+.np-source{
+  font-size:12.5px; font-weight:500; color:var(--text-dim);
+  max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.np-body{
+  display:flex; flex-direction:column; align-items:stretch; text-align:start;
+  justify-content:flex-end; gap:0;
+  padding:8px 24px calc(16px + var(--safe-b));
+}
+/* the artwork takes the room that is left, the controls sit where the thumb is */
+.np-art-wrap{ margin:auto 0; display:flex; justify-content:center; }
+.np-art{ width:min(86vw, 48vh, 440px); aspect-ratio:1; border-radius:16px; }
+.np-titles{ display:flex; align-items:flex-start; gap:12px; text-align:start; margin-top:0; }
+.np-titles-text{ flex:1; min-width:0; }
+.np-title{
+  font-family:var(--f-ui, inherit); font-size:23px; line-height:1.2;
+  font-weight:700; letter-spacing:-.01em;
+}
+.np-artist{ font-size:13.5px; color:var(--muted); margin-top:4px; font-weight:400; }
+.np-timeline{ margin-top:18px; }
+.np-times{
+  display:flex; justify-content:space-between; align-items:center;
+  font-size:11.5px; color:var(--muted); margin-top:7px;
+  font-variant-numeric:tabular-nums;
+}
+.np-controls{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:10px; margin-top:20px; padding:0 2px;
+}
+.np-controls .side{ opacity:.5; }
+.np-controls .side.is-on{ opacity:1; color:var(--accent); }
+.np-controls .skip{ opacity:.92; }
+.np-controls .playbtn{
+  width:66px; height:66px; border-radius:50%;
+  background:var(--accent); color:#0b0b10;
+  box-shadow:0 10px 26px -10px rgba(0,0,0,.8);
+}
+.np-controls .playbtn .ico{ width:26px; height:26px; }
+.np-lyrics{ display:none; margin-top:24px; text-align:start; }
+#np.show-lyrics .np-lyrics{ display:block; }
+#np .np-lyrics .lyr-line, #np .np-lyrics p{ text-align:start; }
+.vol-row{ display:flex; align-items:center; gap:10px; }
+.vol-row .vol-label{ flex:none; font-size:14px; }
+.vol-row .vol-slider{ flex:1; height:26px; }
+/* sheet rows: the value belongs at the far right, not hugging the label */
+#sheetBody .opt{ display:flex; align-items:center; gap:12px; }
+#sheetBody .opt .val{ margin-left:auto; color:var(--muted); font-size:12.5px; font-variant-numeric:tabular-nums; }
+#sheetBody .opt.vol-row{ gap:12px; }
+#sheetBody .opt.vol-row .vol-label{ flex:none; }
+/* with the words showing, the cover steps back so the lyrics get the room */
+#np.show-lyrics .np-art-wrap{ margin:2px 0 12px; }
+#np.show-lyrics .np-art{ width:min(38vw, 150px); }
+#np.show-lyrics .np-titles{ margin-top:0; }
+#np.show-lyrics .np-title{ font-size:19px; }
+#np.show-lyrics .np-timeline{ margin-top:10px; }
+#np.show-lyrics .np-controls{ margin-top:12px; }
+#np.show-lyrics .np-body{ justify-content:flex-start; overflow-y:auto; }
+#np.show-lyrics .np-lyrics{ flex:1 1 auto; min-height:0; overflow-y:auto; margin-top:14px; }

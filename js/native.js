@@ -119,6 +119,10 @@ export const native = {
       return res?.path || null;
     } catch { return null; }
   },
+  async appendCrash(text) {
+    if (!this.available()) return;
+    try { await plugin().appendCrash({ text: String(text).slice(0, 4000) }); } catch {}
+  },
   async crashLog() {
     if (!this.available()) return null;
     try {

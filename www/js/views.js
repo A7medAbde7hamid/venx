@@ -1,7 +1,7 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
 import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl } from './library.js';
-import { player, setQueue, position, duration } from './player.js';
+import { player, setQueue, position, duration, setVolume } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt } from './ui.js';
 import { getSettings, setSettings } from './db.js';
 import { seekUI } from './seek.js';
@@ -144,7 +144,9 @@ function azEntries(items, keyOf) {
   let last = '';
   items.forEach((it, i) => {
     const ch = String(keyOf(it) || '').trim().charAt(0);
-    const letter = ch ? ch.toUpperCase() : '#';
+    // files named "1", "2", "3" have no letters to jump by: group them under
+    // one marker instead of filling the rail with digits
+    const letter = /[a-z\u0600-\u06ff]/i.test(ch) ? ch.toUpperCase() : '#';
     if (letter !== last) { out.push({ letter, index: i }); last = letter; }
   });
   return out;
@@ -181,6 +183,12 @@ export async function renderLibrary() {
   const view = $('#view');
   const recent = recentlyPlayed(10);
   const mixList = mixes();
+  const counts = {
+    all: lib.tracks.length,
+    untagged: lib.tracks.filter((t) => !t.album).length,
+    nocover: lib.tracks.filter((t) => !t.artId).length,
+    fav: lib.tracks.filter((t) => t.fav).length,
+  };
 
   if (!lib.tracks.length) { view.innerHTML = onboarding(); return; }
 
@@ -210,7 +218,7 @@ export async function renderLibrary() {
     <div class="lib-stats">${st.tracks.toLocaleString()} tracks · ${st.albums.toLocaleString()} albums · ${fmtTime(st.seconds)}</div>
     ${s.view === 'songs' ? `<div class="filter-row">
       ${[['all', 'All'], ['untagged', 'No album name'], ['nocover', 'No cover'], ['fav', 'Favourites']]
-        .map(([k, label]) => `<button class="filter-chip ${(s.filter || 'all') === k ? 'is-on' : ''}" data-filter="${k}">${label}</button>`).join('')}
+        .map(([k, label]) => `<button class="filter-chip ${(s.filter || 'all') === k ? 'is-on' : ''}" data-filter="${k}">${label}<i>${counts[k].toLocaleString()}</i></button>`).join('')}
     </div>` : ''}
   `;
 
@@ -280,7 +288,12 @@ export async function renderLibrary() {
   if (viewState.vlist) viewState.vlist.destroy();
   viewState.vlist = new VirtualList(mount, { render: (t, i) => trackRow(t, i) });
   viewState.vlist.set(list);
-  if (list.length > 40) {
+  const entries = azEntries(list, (t) => t.title);
+  const letters = entries.filter((e) => e.letter !== '#');
+  const hashBucket = entries.find((e) => e.letter === '#');
+  const numericShare = hashBucket ? (list.length - hashBucket.index) / list.length : 0;
+  // a rail made of digits helps nobody: only show it when titles are mostly words
+  if (list.length > 40 && letters.length >= 6 && numericShare < 0.6) {
     view.insertAdjacentHTML('beforeend', azRail(azEntries(list, (t) => t.title)));
     wireAzRail(view, mount);
   }
@@ -659,10 +672,12 @@ export function syncButtons() {
   const use = $('#pbLike use'); if (use) use.setAttribute('href', fav ? '#i-heart-fill' : '#i-heart');
   const use2 = $('#npLike use'); if (use2) use2.setAttribute('href', fav ? '#i-heart-fill' : '#i-heart');
 
-  $('#npSpeedLabel').innerHTML = `${player.rate}&times;`;
   const sl = player.sleep;
-  $('#npSleepLabel').textContent = sl ? (sl.mode === 'track' ? 'End' : sleepCountdown()) : '';
-  $('#npSleepBtn').classList.toggle('is-on', !!sl);
+  const speedLabel = $('#npSpeedLabel');
+  if (speedLabel) speedLabel.innerHTML = `${player.rate}&times;`;
+  const sleepLabel = $('#npSleepLabel');
+  if (sleepLabel) sleepLabel.textContent = sl ? (sl.mode === 'track' ? 'End' : sleepCountdown()) : '';
+  $('#npSleepBtn')?.classList.toggle('is-on', !!sl);
 }
 
 function sleepCountdown() {
@@ -671,21 +686,82 @@ function sleepCountdown() {
   return fmtTime(left);
 }
 
+// The header names where playback came from. A filesystem path is never a name.
+function sourceLabel(track) {
+  const ctx = String(player.context || '');
+  const leaf = (v) => String(v || '').split('/').filter(Boolean).pop() || '';
+  if (ctx && !ctx.includes('/') && !/^library$/i.test(ctx)) return ctx;
+  if (track?.album) return track.album;
+  const fromFolder = folderName(track || {});
+  if (fromFolder) return fromFolder;
+  return leaf(ctx);
+}
+
+export function openNpMoreSheet() {
+  const track = player.current;
+  const st = { rate: player.rate, sleep: player.sleep };
+  openSheet({
+    title: 'Now playing',
+    body: `
+      <button class="opt" data-np="queue"><svg class="ico"><use href="#i-queue"/></svg>Queue</button>
+      <button class="opt" data-np="lyrics"><svg class="ico"><use href="#i-note"/></svg>Lyrics<span class="val">${$('#np').classList.contains('show-lyrics') ? 'On' : 'Off'}</span></button>
+      <button class="opt" data-np="speed"><svg class="ico"><use href="#i-speed"/></svg>Playback speed<span class="val">${st.rate}×</span></button>
+      <button class="opt" data-np="sleep"><svg class="ico"><use href="#i-moon"/></svg>Sleep timer<span class="val">${st.sleep ? (st.sleep.mode === 'track' ? 'End of track' : 'On') : 'Off'}</span></button>
+      <div class="opt vol-row"><svg class="ico"><use href="#i-volume"/></svg>
+        <span class="vol-label">Volume</span>
+        <input type="range" class="vol-slider" id="npVolSheet" min="0" max="100" value="${Math.round((player.volume ?? 1) * 100)}" aria-label="Volume">
+      </div>
+      <button class="opt" data-np="eq"><svg class="ico"><use href="#i-eq"/></svg>Equaliser</button>
+      ${track?.albumKey ? `<button class="opt" data-np="album"><svg class="ico"><use href="#i-disc"/></svg>Go to album</button>` : ''}
+      ${track?.artistKey ? `<button class="opt" data-np="artist"><svg class="ico"><use href="#i-person"/></svg>Go to artist</button>` : ''}
+      ${track ? `<button class="opt" data-np="edit"><svg class="ico"><use href="#i-spark"/></svg>Edit info &amp; cover</button>` : ''}`,
+    onMount: (body) => {
+      body.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-np]');
+        if (!btn) return;
+        const what = btn.dataset.np;
+        closeSheet();
+        if (what === 'queue') openQueue();
+        if (what === 'lyrics') {
+          const np = $('#np');
+          np.classList.toggle('show-lyrics');
+          toast(np.classList.contains('show-lyrics') ? 'Lyrics shown' : 'Lyrics hidden', 1200);
+        }
+        if (what === 'speed') openSpeedSheet();
+        if (what === 'sleep') openSleepSheet();
+        if (what === 'eq') openEqualizerSheet();
+        if (what === 'album' && track) location.hash = `#/album/${encodeURIComponent(track.albumKey)}`;
+        if (what === 'artist' && track) location.hash = `#/artist/${encodeURIComponent(track.artistKey)}`;
+        if (what === 'edit' && track) openEditInfo(track);
+      });
+      const vol = body.querySelector('#npVolSheet');
+      vol?.addEventListener('input', (e) => setVolume(Number(e.target.value) / 100));
+    },
+  });
+}
+
 export async function updateNowPlaying(track) {
   const np = $('#np');
   if (!track) return;
   $('#npTitle').textContent = track.title;
   $('#npArtist').textContent = track.artist;
-  $('#npAlbum').textContent = [track.album, track.year].filter(Boolean).join(' · ');
-  $('#npContext').textContent = player.context ? `Playing from ${player.context}` : 'Playing from library';
+  const source = sourceLabel(track);
+  const fromEl = $('#npFrom');
+  const srcEl = $('#npSource');
+  if (srcEl) srcEl.textContent = source;
+  if (fromEl) fromEl.hidden = !source;
+  const npAlbum = $('#npAlbum');
+  if (npAlbum) npAlbum.textContent = [track.album, track.year].filter(Boolean).join(' · ');
   const artEl = $('#npArt');
   const titlesEl = document.querySelector('.np-titles');
+  const bgEl = $('#npBg');
   const url = track.artId ? await ensureArt(track.artId) : null;
   // decode the next cover before fading, so the swap never lands mid-load
   if (url) await new Promise((res) => { const im = new Image(); im.onload = im.onerror = () => res(); im.src = url; });
   artEl.classList.add('is-swapping');
   titlesEl?.classList.add('is-swapping');
   setTimeout(() => {
+    if (bgEl) bgEl.style.backgroundImage = url ? `url("${url}")` : 'none';
     if (url) {
       artEl.className = 'np-art';
       artEl.innerHTML = `<img src="${url}" alt="">`;

@@ -65,7 +65,7 @@ export const seekUI = {
     }
     const cur = $('#npCur'); const dur = $('#npDur');
     if (cur) cur.textContent = fmtTime(t);
-    if (dur) dur.textContent = `-${fmtTime(Math.max(0, d - t))}`;
+    if (dur) dur.textContent = fmtTime(Math.max(0, d));
     const pbCur = $('#pbCur'); const pbDur = $('#pbDur');
     if (pbCur) pbCur.textContent = fmtTime(t);
     if (pbDur) pbDur.textContent = fmtTime(d);

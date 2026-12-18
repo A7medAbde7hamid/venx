@@ -149,39 +149,31 @@ window.addEventListener('unhandledrejection',e=>{document.documentElement.setAtt
   <div class="np-veil" aria-hidden="true"></div>
   <header class="np-head">
     <button class="iconbtn" id="npClose" aria-label="Close now playing"><svg class="ico"><use href="#i-chevron-down"/></svg></button>
-    <div class="np-head-mid"><span class="eyebrow" id="npContext">Playing from library</span></div>
-    <button class="iconbtn" id="npQueueBtn" aria-label="Queue"><svg class="ico"><use href="#i-queue"/></svg></button>
+    <div class="np-head-mid">
+      <span class="np-from" id="npFrom">بيتشغل من</span>
+      <span class="np-source" id="npSource" dir="auto"></span>
+    </div>
+    <button class="iconbtn" id="npMore" aria-label="More options"><svg class="ico"><use href="#i-more"/></svg></button>
   </header>
   <div class="np-body" id="npBody">
     <div class="np-art-wrap"><div class="np-art" id="npArt"><svg class="ico"><use href="#i-note"/></svg></div></div>
     <div class="np-titles">
-      <div class="np-title-row">
-        <div class="np-titles-text">
-          <h2 class="np-title" id="npTitle" dir="auto">Nothing playing</h2>
-          <p class="np-artist" id="npArtist" dir="auto"></p>
-        </div>
-        <button class="iconbtn like" id="npLike" aria-label="Favourite"><svg class="ico"><use href="#i-heart"/></svg></button>
+      <div class="np-titles-text">
+        <h2 class="np-title" id="npTitle" dir="auto">Nothing playing</h2>
+        <p class="np-artist" id="npArtist" dir="auto"></p>
       </div>
-      <p class="np-album" id="npAlbum" dir="auto"></p>
+      <button class="iconbtn like" id="npLike" aria-label="Favourite"><svg class="ico"><use href="#i-heart"/></svg></button>
     </div>
     <div class="np-timeline">
-      <div id="seekHost" class="seek-host is-ring"></div>
+      <div id="seekHost" class="seek-host"></div>
       <div class="np-times"><span id="npCur">0:00</span><span id="npDur">0:00</span></div>
     </div>
     <div class="np-controls">
-      <button class="iconbtn" id="npShuffle" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
-      <button class="iconbtn big" id="npPrev" aria-label="Previous"><svg class="ico"><use href="#i-prev"/></svg></button>
+      <button class="iconbtn side" id="npShuffle" aria-label="Shuffle"><svg class="ico"><use href="#i-shuffle"/></svg></button>
+      <button class="iconbtn skip" id="npPrev" aria-label="Previous"><svg class="ico"><use href="#i-prev"/></svg></button>
       <button class="playbtn" id="npPlay" aria-label="Play"><svg class="ico"><use href="#i-play"/></svg></button>
-      <button class="iconbtn big" id="npNext" aria-label="Next"><svg class="ico"><use href="#i-next"/></svg></button>
-      <button class="iconbtn" id="npRepeat" aria-label="Repeat"><svg class="ico"><use href="#i-repeat"/></svg></button>
-    </div>
-    <div class="np-extras">
-      <button class="np-tool" id="npSpeedBtn" aria-label="Playback speed"><svg class="ico"><use href="#i-speed"/></svg><i id="npSpeedLabel">1&times;</i></button>
-      <button class="np-tool" id="npSleepBtn" aria-label="Sleep timer"><svg class="ico"><use href="#i-moon"/></svg><i id="npSleepLabel"></i></button>
-      <button class="np-tool" id="npVolumeBtn" aria-label="Volume"><svg class="ico"><use href="#i-volume"/></svg>
-        <span class="vol-wrap"><input type="range" class="vol-range" id="npVol" min="0" max="100" value="100" aria-label="Volume"></span>
-      </button>
-      <button class="np-tool" id="npLyricsBtn" aria-label="Lyrics"><svg class="ico"><use href="#i-note"/></svg></button>
+      <button class="iconbtn skip" id="npNext" aria-label="Next"><svg class="ico"><use href="#i-next"/></svg></button>
+      <button class="iconbtn side" id="npRepeat" aria-label="Repeat"><svg class="ico"><use href="#i-repeat"/></svg></button>
     </div>
     <div class="np-lyrics" id="npLyrics"></div>
   </div>

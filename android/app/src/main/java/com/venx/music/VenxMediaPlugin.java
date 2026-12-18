@@ -539,6 +539,27 @@ public class VenxMediaPlugin extends Plugin {
         });
     }
 
+    // A script error in the web layer is a crash to the person holding the
+    // phone, so it belongs in the same file the Device check reads.
+    @PluginMethod
+    public void appendCrash(PluginCall call) {
+        final String body = call.getString("text", "");
+        new Thread(() -> {
+            JSObject ret = new JSObject();
+            try {
+                java.io.File f = new java.io.File(getContext().getFilesDir(), VenxApp.CRASH_FILE);
+                java.io.FileWriter w = new java.io.FileWriter(f, true);
+                w.write("\n--- script error " + new java.util.Date() + " ---\n" + body + "\n");
+                w.close();
+                ret.put("ok", true);
+            } catch (Throwable t) {
+                ret.put("ok", false);
+                ret.put("error", String.valueOf(t.getMessage()));
+            }
+            call.resolve(ret);
+        }).start();
+    }
+
     // ---------------- equaliser ----------------
     // An Android audio effect bound to the player's session. Everything here is
     // optional: a phone that refuses the effect still plays, it just sounds flat.
