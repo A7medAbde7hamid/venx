@@ -15,6 +15,24 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.72
+- The stuck hover highlight is gone on touch screens, so no control keeps a
+  pressed look after a tap.
+- Every static string that survived in the Arabic interface is translated now,
+  and the lyrics glyph reads as words rather than a list.
+
+## 0.2.71
+- The widget is laid out like the system media card: cover on the leading edge,
+  title and artist beside it, five controls in one row, and resizable so the
+  small and large versions are the same design.
+
+## 0.2.70
+- Arabic-aware search: alef forms, alef maqsura, taa marbuta, diacritics and
+  tatweel are normalised on both the index and the query, and the index is
+  rebuilt once for libraries imported before it existed.
+- Refresh library adds only files that are new, never overwrites or deletes, and
+  reports files that are no longer in place.
+
 ## 0.2.69
 - A catalog preview stops when the library takes the speaker and when he leaves
   the screen.
