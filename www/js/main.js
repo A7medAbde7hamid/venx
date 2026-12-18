@@ -269,6 +269,18 @@ function wire() {
     const themeTile = e.target.closest('[data-theme-set]');
     if (themeTile) { await setSettings({ theme: themeTile.dataset.themeSet }); await applyTheme(); V.renderSettings(); return; }
 
+    const mixEl = e.target.closest('[data-mix]');
+    if (mixEl) {
+      const { mixes } = await import('./library.js');
+      const mix = mixes().find((m) => m.id === mixEl.dataset.mix);
+      if (mix?.tracks.length) {
+        await setQueue(mix.tracks, 0, mix.title);
+        recordPlay(mix.tracks[0]);
+        haptic();
+      }
+      return;
+    }
+
     const trackEl = e.target.closest('[data-track-id]');
     if (trackEl) {
       const menuBtn = e.target.closest('[data-act="track-menu"]');

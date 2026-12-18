@@ -404,3 +404,11 @@ body:has(.az-rail) .track-end{ margin-right:16px; }
 .track.album-row .track-more{ flex:none; }
 .hero-art.round, .hero-art.round img, .hero-art.round .art-ph-layer{ border-radius:50%; }
 .hero-art.round{ margin-left:auto; margin-right:auto; }
+
+/* mixes: a little more colour than a plain card, so they read as a set */
+.mix-card .card-art{ border-radius:10px; }
+.mix-card .card-title{ font-weight:600; }
+.card-sub{
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; line-height:1.25;
+}

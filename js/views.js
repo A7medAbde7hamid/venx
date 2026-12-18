@@ -1,6 +1,6 @@
 // Venx — views. Plain render functions that build markup; interaction is
 // delegated in main.js so a re-render never leaves stale listeners behind.
-import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl } from './library.js';
+import { lib, albums, artists, folders, sortedTracks, favourites, recentlyPlayed, search, stats, listPlaylists, mixes, folderName, albumTitleOf, updateTrackInfo, setCoverFor, searchCovers, coverBlobFromUrl } from './library.js';
 import { player, setQueue, position, duration } from './player.js';
 import { $, $$, escapeHtml as esc, fmtTime, fmtCount, artUrl, hydrateArt, openSheet, closeSheet, toast, ensureArt } from './ui.js';
 import { getSettings, setSettings } from './db.js';
@@ -180,6 +180,7 @@ export async function renderLibrary() {
   const st = stats();
   const view = $('#view');
   const recent = recentlyPlayed(10);
+  const mixList = mixes();
 
   if (!lib.tracks.length) { view.innerHTML = onboarding(); return; }
 
@@ -192,6 +193,14 @@ export async function renderLibrary() {
         ${artBox(t, 'card-art')}
         <span class="card-title" dir="auto">${esc(t.title)}</span>
         <span class="card-sub"><bdi dir="auto">${esc(t.artist)}</bdi></span>
+      </button>`).join('')}</div>
+    </section>` : ''}
+    ${mixList.length ? `<section class="section">
+      <div class="section-head"><h2 class="section-title">Made for you</h2></div>
+      <div class="scroller">${mixList.map((m) => `<button class="card mix-card" data-mix="${esc(m.id)}">
+        ${artBox({ artId: m.artId, album: m.title, artist: m.sub }, 'card-art')}
+        <span class="card-title">${esc(m.title)}</span>
+        <span class="card-sub">${esc(m.sub)}</span>
       </button>`).join('')}</div>
     </section>` : ''}
     <div class="tabbar-top" role="tablist">

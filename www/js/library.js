@@ -340,6 +340,41 @@ export function albums() {
   return out;
 }
 
+// ---------- mixes ----------
+// Built only from what the phone already knows: how often something was played,
+// when it was added, when it was last heard. No metadata, no network.
+export function mixes() {
+  const now = Date.now();
+  const day = Math.floor(now / 86400000);
+  const out = [];
+
+  const played = lib.tracks.filter((t) => t.playCount > 0).sort((a, b) => b.playCount - a.playCount);
+  if (played.length >= 3) {
+    out.push({ id: 'repeat', title: 'On repeat', sub: 'What you keep coming back to', tracks: played.slice(0, 40), artId: played[0].artId });
+  }
+
+  const forgotten = lib.tracks
+    .filter((t) => t.playedAt && now - t.playedAt > 21 * 86400000)
+    .sort((a, b) => a.playedAt - b.playedAt);
+  if (forgotten.length >= 5) {
+    out.push({ id: 'forgotten', title: 'Not played in a while', sub: 'From your own library', tracks: forgotten.slice(0, 40), artId: forgotten[0].artId });
+  }
+
+  const added = lib.tracks.slice().sort((a, b) => (b.added || 0) - (a.added || 0));
+  if (added.length >= 5) {
+    out.push({ id: 'new', title: 'Recently added', sub: 'The newest files on this phone', tracks: added.slice(0, 40), artId: added[0].artId });
+  }
+
+  if (lib.tracks.length >= 12) {
+    const shuffled = lib.tracks
+      .map((t) => ({ t, r: hash(`${t.id}:${day}`) }))
+      .sort((a, b) => a.r - b.r)
+      .map((x) => x.t);
+    out.push({ id: 'daily', title: "Today's shuffle", sub: 'A different mix every day', tracks: shuffled.slice(0, 50), artId: shuffled[0].artId });
+  }
+  return out;
+}
+
 export function artists() {
   const map = new Map();
   for (const t of lib.tracks) {
