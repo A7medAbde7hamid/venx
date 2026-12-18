@@ -1038,9 +1038,9 @@ html[dir="rtl"] .scroller{
 
 /* the queue is something he can change: a grab handle to move, a sideways
    swipe to remove */
-.queue-row{ position:relative; touch-action:pan-y; }
+.queue-row{ position:relative; touch-action:pan-y; grid-template-columns:20px 40px 1fr auto 22px; }
 .queue-row.is-dragging{ opacity:.9; box-shadow:0 12px 30px -12px rgba(0,0,0,.7); border-radius:12px; background:var(--bg-2); }
 .q-grab{
-  margin-inline-start:auto; padding:0 6px; color:var(--muted); font-size:18px; line-height:1;
+  padding:0; color:var(--muted); font-size:16px; line-height:1; text-align:center;
   cursor:grab; user-select:none;
 }
