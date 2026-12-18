@@ -710,3 +710,16 @@ body[data-playing="false"] #np .np-bg{ animation:none !important; }
 .link-add{ margin-top:18px; display:flex; flex-direction:column; gap:6px; }
 .link-add b{ font-size:14px; }
 .link-add > span{ font-size:12px; color:var(--muted); line-height:1.5; margin-bottom:6px; }
+
+/* ---------- folders: a name, a mosaic, and never a path ---------- */
+.folder-glyph{ display:grid; place-items:center; color:var(--muted); background:var(--bg-2); border-radius:10px; }
+.folder-glyph .ico{ width:22px; height:22px; opacity:.75; }
+.folder-mosaic{
+  display:grid; gap:1px; border-radius:10px; overflow:hidden; background:var(--bg-2);
+  grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr;
+}
+.folder-mosaic.n1{ grid-template-columns:1fr; grid-template-rows:1fr; }
+.folder-mosaic.n2{ grid-template-columns:1fr 1fr; grid-template-rows:1fr; }
+.folder-mosaic.n3{ grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; }
+.folder-mosaic.n3 i:first-child{ grid-row:span 2; }
+.folder-mosaic i{ background-size:cover; background-position:center; background-color:var(--bg-2); }

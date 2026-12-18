@@ -456,14 +456,27 @@ export function artists() {
   return out;
 }
 
+// A folder is shown by its own name, the way a person says it. When two
+// folders share a name the parent line tells them apart; a full path never
+// appears on screen.
 export function folders() {
   const map = new Map();
   for (const t of lib.tracks) {
     const f = t.folder || '(root)';
-    if (!map.has(f)) map.set(f, { key: f, folder: f, tracks: [] });
+    if (!map.has(f)) map.set(f, { key: f, folder: f, name: folderName({ folder: f }) || f, tracks: [] });
     map.get(f).tracks.push(t);
   }
-  return Array.from(map.values()).sort((a, b) => collator.compare(a.folder, b.folder));
+  const list = Array.from(map.values());
+  const counts = new Map();
+  for (const f of list) counts.set(f.name, (counts.get(f.name) || 0) + 1);
+  for (const f of list) {
+    const parts = String(f.folder).split(/[\\/]/).filter(Boolean);
+    const parent = parts.slice(0, -1).pop() || '';
+    f.parent = counts.get(f.name) > 1 ? parent : '';
+    const covers = f.tracks.filter((t) => t.artId).slice(0, 4).map((t) => t.artId);
+    f.covers = covers;
+  }
+  return list.sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.parent, b.parent));
 }
 
 export function favourites() {

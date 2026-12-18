@@ -257,11 +257,16 @@ export async function renderLibrary() {
   }
   if (s.view === 'folders') {
     const list = folders();
+    const artCell = (f) => {
+      const covers = (f.covers || []).slice(0, 4);
+      if (!covers.length) return `<span class="track-art folder-glyph"><svg class="ico"><use href="#i-library"/></svg></span>`;
+      return `<span class="track-art folder-mosaic n${covers.length}">${covers.map((a) => `<i data-art="${esc(a)}"></i>`).join('')}</span>`;
+    };
     view.innerHTML = `${head}<div class="tracks stagger">${list.map((f, i) => `<div class="track" data-folder-key="${esc(f.key)}" role="button" tabindex="0" style="--i:${Math.min(i, 10)}">
       <span class="idx"></span>
-      <span class="track-art"><svg class="ico"><use href="#i-folder-plus"/></svg></span>
-      <span class="track-meta"><span class="track-name">${esc(f.folder)}</span>
-        <span class="track-sub">${fmtCount(f.tracks.length, 'track')}</span></span>
+      ${artCell(f)}
+      <span class="track-meta"><span class="track-name" dir="auto">${esc(f.name === '(root)' ? t('rootFolder') : f.name)}</span>
+        <span class="track-sub" dir="auto">${f.parent ? `${esc(f.parent)} · ` : ''}${fmtCount(f.tracks.length, 'track')}</span></span>
       <span class="track-end"><svg class="ico" style="width:16px;height:16px;opacity:.5"><use href="#i-chevron-right"/></svg></span>
     </div>`).join('')}</div>`;
     hydrateArt(view);
@@ -681,7 +686,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.23</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.24</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
