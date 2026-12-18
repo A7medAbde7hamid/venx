@@ -110,32 +110,44 @@ function bindScroll() {
   }, 700);
 }
 
-// A continuous glide rather than a jump: the page eases toward the line being
-// sung over half a second, and a hand on the screen wins until it lets go.
-let anim = null;
+// A spring, evaluated every frame. Retargeting mid-flight is the normal case -
+// two lines close together must bend the movement, not queue a second one - and
+// a spring takes a new target without restarting. Slight overshoot on arrival is
+// what makes the movement read as weight rather than as a slide.
+let spring = null;          // { pos, vel, target }
+let raf = null;
+
+function springLoop() {
+  const view = $('#lyrView');
+  if (!view || !spring) { raf = null; return; }
+  const stiffness = 0.115;
+  const damping = 0.78;
+  const step = () => {
+    if (!spring || !lyricsPageOpen()) { raf = null; return; }
+    const d = spring.target - spring.pos;
+    spring.vel = (spring.vel + d * stiffness) * damping;
+    spring.pos += spring.vel;
+    if (Math.abs(d) < 0.35 && Math.abs(spring.vel) < 0.35) {
+      spring.pos = spring.target; spring.vel = 0;
+      view.scrollTop = spring.pos; fade(); raf = null; return;
+    }
+    view.scrollTop = spring.pos;
+    fade();
+    raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+
 function centerOn(i, smooth) {
   const view = $('#lyrView');
   const list = $('#lyrList');
   const el = list.children[i];
   if (!el || !view) return;
   const target = Math.max(0, el.offsetTop + el.offsetHeight / 2 - view.clientHeight / 2);
-  if (!smooth) { view.scrollTop = target; fade(); return; }
-  if (anim) cancelAnimationFrame(anim);
-  const from = view.scrollTop;
-  const delta = target - from;
-  if (Math.abs(delta) < 1) { fade(); return; }
-  const dur = Math.min(620, Math.max(380, Math.abs(delta) * 1.6));
-  const t0 = performance.now();
-  const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
-  const step = (now) => {
-    if (Date.now() < holdUntil) { anim = null; return; }   // his finger took over
-    const k = Math.min(1, (now - t0) / dur);
-    view.scrollTop = from + delta * ease(k);
-    fade();
-    if (k < 1) anim = requestAnimationFrame(step);
-    else anim = null;
-  };
-  anim = requestAnimationFrame(step);
+  if (!smooth) { spring = null; view.scrollTop = target; fade(); return; }
+  if (spring) { spring.target = target; if (!raf) springLoop(); return; }
+  spring = { pos: view.scrollTop, vel: 0, target };
+  if (!raf) springLoop();
 }
 
 // distance from the middle decides how loud a line is

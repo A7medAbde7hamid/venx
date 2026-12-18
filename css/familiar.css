@@ -987,3 +987,6 @@ html[dir="rtl"] .scroller{
 
 /* even space above and below: the block sits in the middle of what is left */
 .np-body{ justify-content:center; padding-top:0; }
+
+/* a stray rule was crossing the lyrics text */
+.lyr-line{ border:0; }
