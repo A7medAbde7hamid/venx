@@ -15,6 +15,12 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.73
+- English is the app's base language: it is the default and the fallback, and the
+  Arabic table stays available behind the switch.
+- The player is centred between the header and the bottom edge, measured at 85
+  and 89 pixels on a 390 by 844 screen.
+
 ## 0.2.72
 - The stuck hover highlight is gone on touch screens, so no control keeps a
   pressed look after a tap.
