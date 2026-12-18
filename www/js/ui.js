@@ -181,6 +181,36 @@ export function applyAccent(colors, { dark = true } = {}) {
   if (meta && bg) meta.setAttribute('content', bg);
 }
 
+
+// The whole app takes its tone from the cover: a very dark base tint and a
+// slightly lighter raised surface, both clamped so body text and the dimmed
+// artist line keep their contrast. No colours, no tint: the theme's own.
+export function applyTint(colors, { dark = true } = {}) {
+  const root = document.documentElement;
+  const body = document.body;
+  if (!colors) {
+    for (const el of [root, body]) {
+      if (!el) continue;
+      el.style.removeProperty('--bg');
+      el.style.removeProperty('--bg-2');
+    }
+    if (body) body.style.removeProperty('background-color');
+    return;
+  }
+  const [h, sa] = rgbToHsl(...colors.primary);
+  if (dark) {
+    const [r1, g1, b1] = hslToRgb(h, clamp(sa * 0.55, 0.10, 0.30), 0.055);
+    const [r2, g2, b2] = hslToRgb(h, clamp(sa * 0.50, 0.09, 0.26), 0.085);
+    for (const el of [root, body]) { if (!el) continue; el.style.setProperty('--bg', `rgb(${r1},${g1},${b1})`); el.style.setProperty('--bg-2', `rgb(${r2},${g2},${b2})`); }
+    if (body) body.style.backgroundColor = `rgb(${r1},${g1},${b1})`;
+  } else {
+    const [r1, g1, b1] = hslToRgb(h, clamp(sa * 0.40, 0.08, 0.22), 0.945);
+    const [r2, g2, b2] = hslToRgb(h, clamp(sa * 0.35, 0.06, 0.18), 0.975);
+    for (const el of [root, body]) { if (!el) continue; el.style.setProperty('--bg', `rgb(${r1},${g1},${b1})`); el.style.setProperty('--bg-2', `rgb(${r2},${g2},${b2})`); }
+    if (body) body.style.backgroundColor = `rgb(${r1},${g1},${b1})`;
+  }
+}
+
 // ---------- toast ----------
 let toastTimer;
 export function toast(msg, ms = 2200) {

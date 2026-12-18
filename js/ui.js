@@ -194,6 +194,7 @@ export function applyTint(colors, { dark = true } = {}) {
       el.style.removeProperty('--bg');
       el.style.removeProperty('--bg-2');
     }
+    if (body) body.style.removeProperty('background-color');
     return;
   }
   const [h, sa] = rgbToHsl(...colors.primary);
@@ -201,10 +202,12 @@ export function applyTint(colors, { dark = true } = {}) {
     const [r1, g1, b1] = hslToRgb(h, clamp(sa * 0.55, 0.10, 0.30), 0.055);
     const [r2, g2, b2] = hslToRgb(h, clamp(sa * 0.50, 0.09, 0.26), 0.085);
     for (const el of [root, body]) { if (!el) continue; el.style.setProperty('--bg', `rgb(${r1},${g1},${b1})`); el.style.setProperty('--bg-2', `rgb(${r2},${g2},${b2})`); }
+    if (body) body.style.backgroundColor = `rgb(${r1},${g1},${b1})`;
   } else {
     const [r1, g1, b1] = hslToRgb(h, clamp(sa * 0.40, 0.08, 0.22), 0.945);
     const [r2, g2, b2] = hslToRgb(h, clamp(sa * 0.35, 0.06, 0.18), 0.975);
     for (const el of [root, body]) { if (!el) continue; el.style.setProperty('--bg', `rgb(${r1},${g1},${b1})`); el.style.setProperty('--bg-2', `rgb(${r2},${g2},${b2})`); }
+    if (body) body.style.backgroundColor = `rgb(${r1},${g1},${b1})`;
   }
 }
 
