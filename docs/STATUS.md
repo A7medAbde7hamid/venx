@@ -9,7 +9,12 @@ on a phone.
 | Library filters and chip counts | yes | yes (611 tracks, ~400ms switch) | no |
 | Album, artist, folder, genre, playlist screens | yes | yes | no |
 | Search | yes | yes (query returns rows) | no |
-| Favourites, recently played | yes | yes (empty states) | no |
+| Favourites, recently played | yes | yes (favourite a track, it appears in Favourites) | no |
+| Sorting | yes | yes (sheet opens, artist sort reorders) | no |
+| Playlists | yes | yes (create, list) | no |
+| Catalog search + 30s preview | yes | yes (live search, 20 results) | no |
+| Download a direct link | yes | yes (real public file added, 404 leaves library untouched) | no |
+| Folders (name, parent, mosaic, no paths) | yes | yes | no |
 | Now-playing screen (Samsung structure) | yes | yes (measured layout) | no |
 | Circular cover + progress ring | yes | yes (ring 344px inside 390) | no |
 | Seek styles (7) + settings preview | yes | yes | no |
