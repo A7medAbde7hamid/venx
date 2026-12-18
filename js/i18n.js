@@ -525,3 +525,14 @@ Object.assign(STR.ar, {
 export function tf(key, vars = {}) {
   return t(key).replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''));
 }
+
+Object.assign(STR.en, {
+  playlistName: 'Playlist name',
+  playlistRename: 'Rename playlist',
+  playlistEmptyHint: 'Give it a name, then add tracks from the track menu or from a selection',
+});
+Object.assign(STR.ar, {
+  playlistName: 'اسم القائمة',
+  playlistRename: 'غيّر اسم القائمة',
+  playlistEmptyHint: 'سمّيها، وبعدين ضيف أغاني من قائمة الأغنية أو من التحديد',
+});

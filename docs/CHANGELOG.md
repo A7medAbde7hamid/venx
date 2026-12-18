@@ -15,6 +15,13 @@
 - Open catalog: Internet Archive search and full-track download.
 - Direct link download into the library.
 
+## 0.2.84
+- Playlists are made in the app: a name field of their own replaces the browser
+  prompt, which the Android web view ignores, so naming a playlist on the phone
+  did nothing at all before.
+- The library home carries a Playlists shelf: each playlist as a card with its
+  count, and a New playlist card when there are none. Creating one opens it.
+
 ## 0.2.83
 - Device check speaks the app's language: every line moved into the same
   translation table as the rest of the interface, in English and Arabic, and the

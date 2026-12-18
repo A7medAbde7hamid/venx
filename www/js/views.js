@@ -225,8 +225,23 @@ export async function renderLibrary() {
 
   if (!lib.tracks.length) { view.innerHTML = onboarding(); return; }
 
+  let playlists = [];
+  try { playlists = await listPlaylists(); } catch { playlists = []; }
+  const playlistShelf = `<section class="section" style="margin-top:14px">
+      <div class="section-head"><h2 class="section-title">${t('playlists')}</h2>
+        <button class="linkbtn" data-act="new-playlist">${t('newPlaylist')}</button></div>
+      <div class="scroller">${playlists.map((p) => `<button class="card pl-card" data-playlist-id="${esc(p.id)}">
+        <span class="pl-art">${p.trackIds.length}</span>
+        <span class="track-name" dir="auto">${esc(p.name)}</span>
+        <span class="track-sub">${fmtCount(p.trackIds.length, 'track', 'tracks')}</span></button>`).join('')
+        || `<button class="card pl-card is-empty" data-act="new-playlist">
+             <span class="pl-art"><svg class="ico"><use href="#i-plus"/></svg></span>
+             <span class="track-name">${t('newPlaylist')}</span>
+             <span class="track-sub">${t('playlistEmptyHint')}</span></button>`}</div>
+    </section>`;
   const tabs = [['songs', 'Tracks'], ['albums', 'Albums'], ['artists', 'Artists'], ['genres', 'Genres'], ['folders', 'Folders']];
   const head = `
+    ${playlistShelf}
     ${justAdded.length ? `<section class="section" style="margin-top:14px">
       <div class="section-head"><h2 class="section-title">${t('justAdded')}</h2></div>
       <div class="scroller">${justAdded.map((t) => `<button class="card" data-track-id="${esc(t.id)}" data-ctx="library">
@@ -930,7 +945,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.83</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.84</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1168,7 +1183,7 @@ export async function openAddToPlaylist(trackIds) {
         if (!btn) return;
         const { addToPlaylist, createPlaylist } = await import('./library.js');
         if (btn.dataset.pl === '__new') {
-          const name = prompt('Playlist name');
+          const name = await askName(t('newPlaylist'), '', t('playlistName'));
           if (!name) return;
           const p = await createPlaylist(name.trim());
           await addToPlaylist(p.id, trackIds);
@@ -1180,6 +1195,37 @@ export async function openAddToPlaylist(trackIds) {
         closeSheet();
       });
     },
+  });
+}
+
+
+// A name, typed in the app. window.prompt does nothing inside the Android web
+// view, so creating or renaming a playlist on the phone silently failed.
+export function askName(title, value = '', label = 'Name') {
+  return new Promise((resolve) => {
+    let done = false;
+    openSheet({
+      title,
+      body: `<div class="name-sheet">
+        <input class="name-input" id="nameInput" type="text" value="${esc(value)}" placeholder="${esc(label)}" autocomplete="off" />
+        <div class="name-actions">
+          <button class="btn btn-ghost" data-name-cancel>Cancel</button>
+          <button class="btn" data-name-ok>Save</button>
+        </div></div>`,
+      onMount: (body) => {
+        const input = body.querySelector('#nameInput');
+        input?.focus();
+        input?.select?.();
+        const finish = (v) => { if (done) return; done = true; resolve(v); closeSheet(); };
+        body.addEventListener('click', (e) => {
+          if (e.target.closest('[data-name-cancel]')) finish(null);
+          else if (e.target.closest('[data-name-ok]')) finish((input?.value || '').trim() || null);
+        });
+        input?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') finish((input.value || '').trim() || null);
+        });
+      },
+    });
   });
 }
 
@@ -1338,7 +1384,7 @@ export function openPlaylistMenu(p) {
         if (!btn) return;
         const { updatePlaylist, deletePlaylist } = await import('./library.js');
         if (btn.dataset.pm === 'rename') {
-          const name = prompt('Playlist name', p.name);
+          const name = await askName(t('playlistRename'), p.name, t('playlistName'));
           if (name) { p.name = name.trim(); await updatePlaylist(p); renderPlaylist(p.id); }
         } else {
           await deletePlaylist(p.id);

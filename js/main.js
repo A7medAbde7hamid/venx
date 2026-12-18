@@ -381,6 +381,9 @@ function wire() {
       return;
     }
 
+    const plEl = e.target.closest('[data-playlist-id]');
+    if (plEl) { location.hash = `#/playlist/${plEl.dataset.playlistId}`; return; }
+
     const trackEl = e.target.closest('[data-track-id]');
     if (trackEl && V.viewState.selectMode) {
       const id = trackEl.dataset.trackId;
@@ -807,8 +810,13 @@ async function handleAction(act, el) {
       break;
     }
     case 'new-playlist': {
-      const name = prompt('Playlist name');
-      if (name?.trim()) { await createPlaylist(name.trim()); renderSidebarPlaylists(); toast(t('tPlaylistCreated')); }
+      const name = await V.askName(t('newPlaylist'), '', t('playlistName'));
+      if (name) {
+        const p = await createPlaylist(name);
+        renderSidebarPlaylists();
+        toast(t('tPlaylistCreated'));
+        location.hash = `#/playlist/${p.id}`;
+      }
       break;
     }
     case 'album-menu': {
