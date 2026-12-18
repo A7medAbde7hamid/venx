@@ -651,6 +651,9 @@ async function handleAction(act, el) {
       const errLine = lastErr
         ? `Last playback failure: ${lastErr.where} - ${String(lastErr.message).slice(0, 140)}${lastErr.track ? ` (${lastErr.track})` : ''}`
         : 'Last playback failure: none recorded';
+      const notifLine = d.notificationsAllowed === false
+        ? 'الإشعارات مرفوضة: الكارت على شاشة القفل مش هيظهر لحد ما تسمح بيها من إعدادات التليفون.'
+        : d.notificationsAllowed === true ? 'الإشعارات مسموحة.' : '';
       const self = sum.self;
       const selfLine = self.last
         ? `Self check: ${self.count} recorded, last was ${self.last.reason === 'launch' ? 'at launch' : 'on return to the app'} - session ${self.last.session}, notification ${self.last.notification === true ? 'posted' : self.last.notification === false ? 'MISSING' : 'unknown'}, sound ${self.last.musicActive === true ? 'live' : self.last.musicActive === false ? 'silent' : 'unknown'}`
@@ -661,6 +664,7 @@ async function handleAction(act, el) {
             <p>${esc(playState)}</p>
             <p>${esc(selfLine)}</p>
             <p>${esc(errLine)}</p>
+            ${notifLine ? `<p>${esc(notifLine)}</p>` : ''}
             <p>${esc(upLine)}</p>
             <p>${esc(playLine)}</p>
             <p>${esc(eqLine)}</p>

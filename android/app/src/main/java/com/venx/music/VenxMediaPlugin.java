@@ -242,6 +242,14 @@ public class VenxMediaPlugin extends Plugin {
             ret.put("notificationPosted", "unknown");
         }
         try {
+            boolean allowed = Build.VERSION.SDK_INT < 33
+                    || ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS)
+                        == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            ret.put("notificationsAllowed", allowed);
+        } catch (Throwable e) {
+            ret.put("notificationsAllowed", "unknown");
+        }
+        try {
             android.media.AudioManager am =
                     (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
             ret.put("musicActive", am != null && am.isMusicActive());
@@ -387,7 +395,21 @@ public class VenxMediaPlugin extends Plugin {
     }
 
     private boolean ensureService() {
-        if (controllerBlocking(1500) != null) return true;
+        if (controllerBlocking(1500) != null) {
+            // A controller only *binds*. A bound service can be torn down the
+            // moment the last client goes away, which is exactly what happens
+            // when the screen locks and the WebView lets go. Starting it as well
+            // makes it a started service, which is what survives in the
+            // background; Media3 then promotes it to foreground when playback
+            // begins and posts the media notification.
+            try {
+                Context ctx = getContext();
+                ctx.startService(new Intent(ctx, MediaPlaybackService.class));
+            } catch (Throwable e) {
+                lastError = "startService: " + e;
+            }
+            return true;
+        }
         if (player() != null) return true;
         Context ctx = getContext();
         try {
