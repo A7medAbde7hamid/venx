@@ -645,14 +645,15 @@ async function handleAction(act, el) {
       break;
     }
     case 'fetch-covers': {
+      const job = await import('./coverjob.js');
+      if (job.coverJobRunning()) { job.pauseCoverJob(); toast(t('coverJobPaused')); await render(); break; }
       const missing = lib.tracks.filter((x) => !x.artId).length;
-      if (!missing) { toast(t('tNoMissingCovers')); break; }
-      toast(t('tCoversStart')(missing), 4000);
-      const { fillMissingCovers } = await import('./library.js');
-      const res = await fillMissingCovers({ limit: 40 });
-      await render();
-      toast(t('tCoversDone')(res.filled, res.missed), 4000);
-      import('./diag.js').then((d) => d.log('covers', res)).catch(() => {});
+      if (!missing) { toast(t('coverJobNone')); break; }
+      job.startCoverJob().then(async (r) => {
+        const st = r.state || {};
+        toast(t('coverJobDone')(st.found || 0, st.failed || 0), 6000);
+        await render();
+      }).catch(() => {});
       break;
     }
     case 'clear-covers': {
@@ -871,6 +872,7 @@ function wirePlayer() {
     if (icon) icon.setAttribute('href', v === 0 ? '#i-volume-off' : '#i-volume');
   });
   bus.on('rate', () => V.syncButtons());
+  bus.on('coverjob', () => { try { const el = document.getElementById('coverProgress'); if (el) el.textContent = V.coverLineFor(); } catch { /* settings not open */ } });
   bus.on('sleep', () => { V.syncButtons(); try { V.updateSleepChip(); } catch { /* no bar yet */ } });
   // Playing a track updates the recency lists, which changes the height of
   // everything above the track list. Keep the row the person tapped exactly
@@ -948,6 +950,8 @@ async function boot() {
   try {
     const { resumeIfUnfinished } = await import('./loudjob.js');
     resumeIfUnfinished().catch(() => {});
+    const { resumeCoverJob } = await import('./coverjob.js');
+    resumeCoverJob().catch(() => {});
   } catch { /* a background job must never block startup */ }
   document.documentElement.classList.toggle('native', native.available());
   // A connected device is a hint, not a command: play only if he chose this kind.

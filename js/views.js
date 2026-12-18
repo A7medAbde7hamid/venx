@@ -671,6 +671,17 @@ function autoPlaySummary(s) {
   return on.length ? on.join(' · ') : t('autoPlayOff');
 }
 
+export function coverLineFor() { return coverLine(); }
+
+function coverLine() {
+  const list = libState.tracks || [];
+  const total = list.length;
+  if (!total) return t('coverJobHint');
+  const withArt = list.filter((x) => !!x.artId).length;
+  const pct = Math.round((withArt / total) * 100);
+  return `${t('coverJobProgress')(withArt, total, pct)} · ${t('coverJobHint')}`;
+}
+
 function loudLine() {
   const measured = (libState.tracks || []).filter((x) => typeof x.loudDb === 'number').length;
   const total = (libState.tracks || []).length;
@@ -758,7 +769,7 @@ export async function renderSettings() {
         </button>
         <button class="set-row" data-act="fetch-covers">
           <svg class="ico"><use href="#i-note"/></svg>
-          <span class="set-row-text"><b>${t('fetchCovers')}</b><span>${t('fetchCoversHint')}</span></span>
+          <span class="set-row-text"><b>${t('coverJobStart')}</b><span id="coverProgress">${esc(coverLine())}</span></span>
         </button>
         <button class="set-row" data-act="clear-covers">
           <svg class="ico"><use href="#i-trash"/></svg>
@@ -814,7 +825,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.55</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.56</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
