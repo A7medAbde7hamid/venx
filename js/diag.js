@@ -118,7 +118,10 @@ export function selfCheckSummary() {
 
 // ---------- equaliser ----------
 export function equalizer(result) {
-  log('eq', { ok: !!result?.ok, error: result?.error || null, session: result?.session ?? null, bands: result?.bands ?? null });
+  log('eq', {
+    ok: !!result?.ok, error: result?.error || null, session: result?.session ?? null,
+    native: result?.native ?? null, enabled: result?.enabled ?? null, levels: result?.levels ?? null,
+  });
 }
 
 export function eqSummary() {

@@ -779,7 +779,21 @@ public class VenxMediaPlugin extends Plugin {
                         equalizer.setBandLevel((short) i, level);
                     }
                 }
+                // Read the effect back and report what the phone actually holds,
+                // not what we asked for. This is the difference between a screen
+                // that looks right and an equaliser that is really attached.
                 ret.put("ok", true);
+                ret.put("session", session);
+                ret.put("native", true);
+                ret.put("enabled", equalizer.getEnabled());
+                JSArray actual = new JSArray();
+                short count = equalizer.getNumberOfBands();
+                short[] range = equalizer.getBandLevelRange();
+                for (short i = 0; i < count; i++) {
+                    double span = Math.max(1, range[1] - range[0]);
+                    actual.put(Math.round(((equalizer.getBandLevel(i) - range[0]) / span) * 24d - 12d));
+                }
+                ret.put("levels", actual);
             } catch (Throwable t) {
                 lastError = "setEqualizer: " + t;
                 ret.put("ok", false);

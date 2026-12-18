@@ -727,3 +727,8 @@ body[data-playing="false"] #np .np-bg{ animation:none !important; }
 /* a disclosure chevron points the way the screen moves, not the way English does */
 html[dir="rtl"] .chev{ transform:scaleX(-1); }
 .cat-badge.is-dl{ background:rgba(var(--a1) / .16); color:rgb(var(--a1)); }
+/* a mosaic tile is never a black hole: a tinted layer sits under the cover */
+.folder-mosaic i{
+  background-image:linear-gradient(150deg, hsl(var(--ph-h, 30) 28% 22%), hsl(var(--ph-h, 30) 24% 14%));
+  background-size:cover; background-position:center;
+}

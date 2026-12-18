@@ -260,7 +260,7 @@ export async function renderLibrary() {
     const artCell = (f) => {
       const covers = (f.covers || []).slice(0, 4);
       if (!covers.length) return `<span class="track-art folder-glyph"><svg class="ico"><use href="#i-library"/></svg></span>`;
-      return `<span class="track-art folder-mosaic n${covers.length}">${covers.map((a) => `<i data-art="${esc(a)}"></i>`).join('')}</span>`;
+      return `<span class="track-art folder-mosaic n${covers.length}">${covers.map((a, i) => `<i data-art="${esc(a)}" style="--ph-h:${(phFor(f.key + i) % 360)}"></i>`).join('')}</span>`;
     };
     view.innerHTML = `${head}<div class="tracks stagger">${list.map((f, i) => `<div class="track" data-folder-key="${esc(f.key)}" role="button" tabindex="0" style="--i:${Math.min(i, 10)}">
       <span class="idx"></span>
@@ -705,7 +705,7 @@ export async function renderSettings() {
     <div class="set-group"><h3>${t('about')}</h3>
       <div class="set-card">
         <div class="set-row"><svg class="ico"><use href="#i-spark"/></svg>
-          <span class="set-row-text"><b>Venx 0.2.27</b><span>Local-first music player. Built for Ahmed.</span></span></div>
+          <span class="set-row-text"><b>Venx 0.2.28</b><span>Local-first music player. Built for Ahmed.</span></span></div>
         <div class="set-row"><svg class="ico"><use href="#i-lock"/></svg>
           <span class="set-row-text"><b>Nothing leaves this device</b><span>No account, no analytics, no ads. The only network call in the app is the lyrics lookup.</span></span></div>
         ${pls.length ? `<div class="set-row"><svg class="ico"><use href="#i-queue"/></svg>
@@ -1244,12 +1244,14 @@ function openFolderNamer(group) {
 
 // ---------- equaliser ----------
 const EQ_FREQS = [60, 230, 910, 3600, 14000];
+// Phone speakers and ordinary headphones: presets have to be audible at normal
+// listening volume, so the moves are bigger than a studio curve would be.
 const EQ_PRESETS = {
   flat: [0, 0, 0, 0, 0],
-  bass: [8, 5, 0, -1, -2],
-  vocal: [-2, 0, 5, 4, 1],
-  rock: [5, 2, -1, 3, 5],
-  night: [-4, -2, 0, 2, 3],
+  bass: [11, 7, 1, -2, -3],
+  vocal: [-3, 1, 7, 5, 1],
+  rock: [7, 3, -2, 4, 7],
+  night: [-5, -2, 1, 4, 5],
 };
 
 export async function openEqualizerSheet() {
